@@ -388,11 +388,24 @@ export function useChat() {
     await deliver(optimistic)
   }
 
-  /** The list preview follows a change to the conversation's newest message (an edit, say). */
+  /**
+   * The conversation follows a change to one of its messages: the list preview when it's the newest one, and its
+   * pin (a new preview after an edit; gone once unsent or hidden).
+   */
   function syncPreview(message: ChatMessage) {
     const conversation = findConversation(message.conversationId)
-    if (!conversation?.lastMessage || conversation.lastMessage.id !== message.id) return
-    upsertConversation({ ...conversation, lastMessage: { ...conversation.lastMessage, preview: previewOf(message) } })
+    if (!conversation) return
+    const isLast = conversation.lastMessage?.id === message.id
+    const pinned = conversation.pins.some(pin => pin.messageId === message.id)
+    if (!isLast && !pinned) return
+    const gone = message.deleted || message.hidden
+    upsertConversation({
+      ...conversation,
+      lastMessage: isLast && conversation.lastMessage ? { ...conversation.lastMessage, preview: previewOf(message) } : conversation.lastMessage,
+      pins: pinned
+        ? conversation.pins.flatMap(pin => pin.messageId !== message.id ? [pin] : gone ? [] : [{ ...pin, preview: previewOf(message) }])
+        : conversation.pins,
+    })
   }
 
   /** Changes the text of my own message: shown at once, then the server's copy; put back if it fails. */

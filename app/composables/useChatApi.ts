@@ -62,6 +62,9 @@ export function useChatApi() {
   /** Reacts with one of REACTIONS (app/utils/chatEmoji.ts), replacing my earlier reaction. */
   const react = (messageId: number, emoji: string) =>
     $fetch<ChatMessage>(`/api/me/chat/messages/${messageId}/reaction`, { method: 'PUT', body: { emoji } })
+  /** Pins a message at the top of its conversation; returns the conversation with its pins. */
+  const pinMessage = (messageId: number) => $fetch<ChatConversation>(`/api/me/chat/messages/${messageId}/pin`, { method: 'PUT' })
+  const unpinMessage = (messageId: number) => $fetch<ChatConversation>(`/api/me/chat/messages/${messageId}/pin`, { method: 'DELETE' })
   const unreact = (messageId: number) => $fetch<ChatMessage>(`/api/me/chat/messages/${messageId}/reaction`, { method: 'DELETE' })
 
   // ---- People ----
@@ -107,7 +110,7 @@ export function useChatApi() {
 
   return {
     socketTicket, conversations, unreadCount, conversation, updateConversation, openDirect, openSupport, courseChannel,
-    messages, sendMessage, markRead, editMessage, deleteMessage, deleteForMe, hideMessage, react, unreact,
+    messages, sendMessage, markRead, editMessage, deleteMessage, deleteForMe, hideMessage, react, unreact, pinMessage, unpinMessage,
     courseMembers, settings, saveSettings, blocks, block, unblock,
     courseGroups, createGroup, updateGroup, archiveGroup, groupMembers, invite, revokeInvite, removeMember, changeRole,
     transfer, leave, invites, acceptInvite, declineInvite,

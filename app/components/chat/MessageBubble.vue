@@ -187,13 +187,14 @@
         </button>
       </div>
 
-      <!-- Edited: a quiet mark under the bubble, with when in the tooltip -->
-      <p
-        v-if="message.editedAt && !gone"
-        class="mt-0.5 px-2 text-[10.5px] text-white/35 light:text-slate-400"
-        :title="t('Edited {time}', { time: editedTime })"
-      >
-        {{ t('Edited') }}
+      <!-- Pinned and edited: quiet marks under the bubble -->
+      <p v-if="(pinned || message.editedAt) && !gone" class="mt-0.5 flex items-center gap-1 px-2 text-[10.5px] text-white/35 light:text-slate-400">
+        <template v-if="pinned">
+          <Pin :size="10" class="rotate-45 text-brand-300 light:text-brand-600" />
+          <span class="text-brand-300/80 light:text-brand-700">{{ t('Pinned') }}</span>
+        </template>
+        <span v-if="pinned && message.editedAt" aria-hidden="true">·</span>
+        <span v-if="message.editedAt" :title="t('Edited {time}', { time: editedTime })">{{ t('Edited') }}</span>
       </p>
 
       <!-- Sending state, and the receipt on my newest direct message -->
@@ -227,7 +228,7 @@
 </template>
 
 <script setup lang="ts">
-import { Check, Clock, Download, Info, MoreHorizontal, Reply, SmilePlus } from 'lucide-vue-next'
+import { Check, Clock, Download, Info, MoreHorizontal, Pin, Reply, SmilePlus } from 'lucide-vue-next'
 import type { ChatAttachment, ChatMenuAnchor, ChatPerson, ChatReaction, ChatRunPosition, PendingChatMessage } from '~/types/chat'
 import ChatAvatar from '~/components/chat/ChatAvatar.vue'
 import { useAuthStore } from '~/composables/useAuth'
@@ -262,6 +263,8 @@ const props = withDefaults(defineProps<{
   canReact?: boolean
   // It's in the message box being edited
   beingEdited?: boolean
+  // It's pinned at the top of the conversation
+  pinned?: boolean
 }>(), {
   position: 'single',
   showSender: true,
@@ -273,6 +276,7 @@ const props = withDefaults(defineProps<{
   fresh: false,
   canReact: false,
   beingEdited: false,
+  pinned: false,
 })
 
 const emit = defineEmits<{

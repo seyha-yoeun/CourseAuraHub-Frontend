@@ -82,6 +82,75 @@
         </div>
       </header>
 
+      <!-- Pinned messages: the current one, a click jumps to it and moves on to the next -->
+      <div v-if="pins.length" class="relative z-10 border-b border-white/8 bg-white/2 light:border-slate-200 light:bg-white">
+        <div class="flex items-center gap-2 px-3 py-2 sm:px-4">
+          <button
+            type="button"
+            class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg py-0.5 text-left transition-colors hover:bg-white/4 light:hover:bg-slate-50"
+            :aria-label="t('Go to pinned message')"
+            @click="openPin"
+          >
+            <!-- One notch per pin, the current one lit -->
+            <span class="flex h-8 w-0.75 shrink-0 flex-col gap-0.5" aria-hidden="true">
+              <span
+                v-for="(pin, index) in pins"
+                :key="pin.messageId"
+                class="flex-1 rounded-full transition-colors"
+                :class="index === pinIndex ? 'bg-brand-400' : 'bg-white/15 light:bg-slate-300'"
+              />
+            </span>
+            <Pin :size="14" class="shrink-0 rotate-45 text-brand-300 light:text-brand-600" />
+            <span class="min-w-0 flex-1">
+              <span class="block text-[11px] font-semibold text-brand-300 light:text-brand-700">
+                {{ pins.length > 1 ? t('Pinned message {index} of {count}', { index: pinIndex + 1, count: pins.length }) : t('Pinned message') }}
+              </span>
+              <span v-if="currentPin" class="block truncate text-xs text-white/70 light:text-slate-700">
+                <span v-if="currentPin.sender" class="font-semibold">{{ currentPin.sender.name }}: </span>{{ t(currentPin.preview) }}
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            :class="[iconButton, pinsOpen && 'bg-white/8 text-white light:bg-slate-100 light:text-slate-900']"
+            :title="t('All pinned messages')"
+            :aria-label="t('All pinned messages')"
+            :aria-expanded="pinsOpen"
+            @click="pinsOpen = !pinsOpen"
+          >
+            <ListIcon :size="16" />
+          </button>
+        </div>
+
+        <template v-if="pinsOpen">
+          <div class="fixed inset-0 z-10" aria-hidden="true" @click="pinsOpen = false" />
+          <ul
+            class="absolute inset-x-3 top-full z-20 mt-1 max-h-80 overflow-y-auto rounded-xl border border-white/10 bg-zinc-900/98 p-1 shadow-[0_18px_40px_-8px_rgba(0,0,0,0.7)] backdrop-blur-xl light:border-slate-200 light:bg-white light:shadow-[0_18px_40px_-8px_rgba(15,23,42,0.2)]"
+            :aria-label="t('All pinned messages')"
+            @keydown.esc="pinsOpen = false"
+          >
+            <li v-for="pin in pins" :key="pin.messageId" class="flex items-start gap-1 rounded-lg transition-colors hover:bg-white/6 light:hover:bg-slate-50">
+              <button type="button" class="min-w-0 flex-1 cursor-pointer px-2.5 py-2 text-left" @click="pinsOpen = false; jumpTo(pin.messageId)">
+                <span class="block text-[11px] font-semibold text-slate-200 light:text-slate-800">{{ pin.sender?.name ?? t('Deleted user') }}</span>
+                <span class="line-clamp-2 text-xs text-white/65 light:text-slate-600">{{ t(pin.preview) }}</span>
+                <span v-if="pin.pinnedBy" class="mt-0.5 block text-[10.5px] text-white/35 light:text-slate-400">{{ t('Pinned by {name}', { name: pin.pinnedBy.name }) }}</span>
+              </button>
+              <button
+                v-if="conversation.canPin"
+                type="button"
+                :class="iconButton"
+                class="mt-1.5 mr-1 p-1.5!"
+                :title="t('Unpin')"
+                :aria-label="t('Unpin')"
+                @click="unpinFromList(pin.messageId)"
+              >
+                <PinOff :size="14" />
+              </button>
+            </li>
+          </ul>
+        </template>
+      </div>
+
       <div class="relative flex min-h-0 flex-1 flex-col">
         <div
           ref="scroller"
@@ -154,6 +223,7 @@
                     :menu-open="menu && menu.message.id === row.message.id ? menu.mode : null"
                     :fresh="freshKeys.has(row.key)"
                     :being-edited="editing?.id === row.message.id"
+                    :pinned="pinnedIds.has(row.message.id)"
                     :can-react="canReactTo(row.message)"
                     @retry="retry"
                     @discard="chat.discard"
@@ -323,7 +393,7 @@
 
 <script setup lang="ts">
 import { useNow } from '@vueuse/core'
-import { Archive, ArrowDown, ArrowLeft, Ban, Bell, BellOff, Copy, Eye, EyeOff, Flag, Loader2, MessageCircleOff, MoreVertical, Pencil, Reply as ReplyIcon, Trash2, Undo2, Upload, Users } from 'lucide-vue-next'
+import { Archive, ArrowDown, ArrowLeft, Ban, Bell, BellOff, Copy, Eye, EyeOff, Flag, List as ListIcon, Loader2, MessageCircleOff, MoreVertical, Pencil, Pin, PinOff, Reply as ReplyIcon, Trash2, Undo2, Upload, Users } from 'lucide-vue-next'
 import ChatDialog from '~/components/chat/ChatDialog.vue'
 import ChatImageViewer from '~/components/chat/ChatImageViewer.vue'
 import MessageActionsMenu from '~/components/chat/MessageActionsMenu.vue'
@@ -827,6 +897,11 @@ const menuItems = computed<ChatMessageAction[]>(() => {
   const items: ChatMessageAction[] = []
   if (live && conversation.value?.canSend) items.push({ key: 'reply', label: t('Reply'), icon: ReplyIcon, run: () => startReply(message) })
   if (canEdit(message)) items.push({ key: 'edit', label: t('Edit'), icon: Pencil, run: () => startEdit(message) })
+  if (live && message.kind === 'text' && conversation.value?.canPin) {
+    items.push(pinnedIds.value.has(message.id)
+      ? { key: 'unpin', label: t('Unpin'), icon: PinOff, run: () => setPinned(message.id, false) }
+      : { key: 'pin', label: t('Pin'), icon: Pin, run: () => setPinned(message.id, true) })
+  }
   if (live && message.body) items.push({ key: 'copy', label: t('Copy text'), icon: Copy, run: () => copyText(message) })
   if (live && canModerate.value && !message.mine) items.push({ key: 'hide', label: t('Hide message'), icon: EyeOff, run: () => hideMessage(message) })
   if (live && !message.mine) items.push({ key: 'report', label: t('Report'), icon: Flag, run: () => { reporting.value = message } })
@@ -869,6 +944,43 @@ function startReply(message: PendingChatMessage) {
   editing.value = null
   replyingTo.value = message
   nextTick(() => composer.value?.focus())
+}
+
+// ---- Pinned messages ----
+
+const pins = computed(() => conversation.value?.pins ?? [])
+const pinnedIds = computed(() => new Set(pins.value.map(pin => pin.messageId)))
+const pinIndex = ref(0)
+const pinsOpen = ref(false)
+const currentPin = computed(() => pins.value[pinIndex.value] ?? pins.value[0] ?? null)
+
+watch(() => pins.value.length, (count) => {
+  if (pinIndex.value >= count) pinIndex.value = 0
+  if (!count) pinsOpen.value = false
+})
+
+/** Jumps to the pin shown, then shows the next one, round and round. */
+function openPin() {
+  const pin = currentPin.value
+  if (!pin) return
+  jumpTo(pin.messageId)
+  pinIndex.value = (pinIndex.value + 1) % pins.value.length
+}
+
+async function setPinned(messageId: number, pinned: boolean) {
+  try {
+    const updated = pinned ? await api.pinMessage(messageId) : await api.unpinMessage(messageId)
+    if (updated.myRole !== null || chat.findConversation(updated.id)) chat.upsertConversation(updated)
+    if (local.value?.id === updated.id) local.value = updated
+    if (pinned) pinIndex.value = 0
+    toast.success(pinned ? t('Message pinned') : t('Message unpinned'))
+  } catch (err) {
+    toast.error(pinned ? t('Not pinned') : t('Not unpinned'), getErrorMessage(err, t('Unable to update pinned messages')))
+  }
+}
+
+function unpinFromList(messageId: number) {
+  setPinned(messageId, false)
 }
 
 // ---- Editing my messages (within the edit window, like unsending) ----

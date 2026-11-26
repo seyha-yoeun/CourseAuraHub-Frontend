@@ -107,6 +107,16 @@ export interface ChatPresence {
   lastSeenAt: string | null
 }
 
+/** A message pinned at the top of a conversation */
+export interface ChatPin {
+  messageId: number
+  preview: string
+  sender: ChatPerson | null
+  /** Null if their account is gone */
+  pinnedBy: ChatPerson | null
+  pinnedAt: string
+}
+
 /** How far the other person in a direct conversation has got */
 export interface ChatReceipt {
   deliveredMessageId: number
@@ -135,6 +145,10 @@ export interface ChatConversation {
   peerReceipt: ChatReceipt | null
   /** Direct conversations only; null when the peer hides it or either of you blocked the other */
   peerPresence: ChatPresence | null
+  /** Pinned messages, newest pin first */
+  pins: ChatPin[]
+  /** I may pin and unpin here */
+  canPin: boolean
   lastActivityAt: string
 }
 
