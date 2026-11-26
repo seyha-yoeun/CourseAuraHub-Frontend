@@ -61,6 +61,8 @@ export interface ChatMessage {
   clientMessageId: string | null
   mine: boolean
   createdAt: string
+  /** When the sender last edited it, or null */
+  editedAt: string | null
 }
 
 /** A message on its way: shown at once, replaced when the server confirms it. */
@@ -268,6 +270,15 @@ export interface ChatReportContext {
   course: ChatCourseRef | null
   messageId: number
   messages: ChatMessage[]
+  /** Earlier texts of those messages, oldest first, so an edit can't hide what was reported */
+  edits: ChatMessageEdit[]
+}
+
+export interface ChatMessageEdit {
+  messageId: number
+  /** The text before this edit; null when the message had only files */
+  body: string | null
+  editedAt: string
 }
 
 export interface ChatRestriction {

@@ -11,7 +11,17 @@
         enter-from-class="opacity-0 translate-y-1"
         leave-to-class="opacity-0 translate-y-1"
       >
-        <div v-if="replyTo" class="mb-2 flex items-center gap-2.5 rounded-2xl border-l-[3px] border-brand-400 bg-brand-500/8 py-2 pr-2 pl-3 light:bg-brand-50">
+        <div v-if="editing" class="mb-2 flex items-center gap-2.5 rounded-2xl border-l-[3px] border-amber-400 bg-amber-400/8 py-2 pr-2 pl-3 light:bg-amber-50">
+          <Pencil :size="15" class="shrink-0 text-amber-300 light:text-amber-600" />
+          <div class="min-w-0 flex-1 text-xs">
+            <p class="font-semibold text-amber-300 light:text-amber-700">{{ t('Editing message') }}</p>
+            <p class="truncate text-white/60 light:text-slate-600">{{ editing.body?.trim() || t('Sent a file') }}</p>
+          </div>
+          <button type="button" class="cursor-pointer rounded-full p-1.5 text-white/50 hover:bg-white/10 hover:text-white light:text-slate-500 light:hover:bg-slate-200" :aria-label="t('Cancel editing')" @click="$emit('cancel-edit')">
+            <X :size="14" />
+          </button>
+        </div>
+        <div v-else-if="replyTo" class="mb-2 flex items-center gap-2.5 rounded-2xl border-l-[3px] border-brand-400 bg-brand-500/8 py-2 pr-2 pl-3 light:bg-brand-50">
           <Reply :size="15" class="shrink-0 text-brand-300 light:text-brand-600" />
           <div class="min-w-0 flex-1 text-xs">
             <p class="font-semibold text-brand-300 light:text-brand-700">{{ t('Replying to {name}', { name: replyTo.sender?.name ?? t('Deleted user') }) }}</p>
@@ -70,7 +80,7 @@
           <button
             type="button"
             :class="capsuleButton"
-            :disabled="files.length >= MAX_FILES"
+            :disabled="files.length >= MAX_FILES || Boolean(editing)"
             :title="t('Attach a file')"
             :aria-label="t('Attach a file')"
             @click="fileInput?.click()"
@@ -110,6 +120,7 @@
             class="max-h-40 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-2 text-[13.5px] leading-snug text-slate-100 outline-none placeholder:text-white/30 light:text-slate-900 light:placeholder:text-slate-400"
             @keydown.enter.exact.prevent="submit"
             @keydown.esc="onEscape"
+            @keydown.up="onArrowUp"
             @input="onInput"
             @paste="onPaste"
           />
@@ -129,10 +140,11 @@
             type="submit"
             class="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-linear-to-br from-brand-500 to-brand-700 text-white shadow-[0_6px_16px_-8px_rgba(14,124,90,0.9)] transition-[transform,opacity] duration-150 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
             :disabled="!canSend"
-            :title="t('Send')"
-            :aria-label="t('Send')"
+            :title="editing ? t('Save') : t('Send')"
+            :aria-label="editing ? t('Save') : t('Send')"
           >
-            <SendHorizontal :size="18" />
+            <Check v-if="editing" :size="19" :stroke-width="2.5" />
+            <SendHorizontal v-else :size="18" />
           </button>
           <button
             v-else
@@ -153,7 +165,7 @@
 </template>
 
 <script setup lang="ts">
-import { FileText, Lock, Paperclip, Reply, SendHorizontal, Smile, X } from 'lucide-vue-next'
+import { Check, FileText, Lock, Paperclip, Pencil, Reply, SendHorizontal, Smile, X } from 'lucide-vue-next'
 import type { PendingChatMessage } from '~/types/chat'
 import ChatEmojiPicker from '~/components/chat/ChatEmojiPicker.vue'
 import { useAppToast } from '~/composables/useAppToast'
@@ -172,11 +184,15 @@ const props = defineProps<{
   disabledReason?: string | null
   // The message this one will reply to
   replyTo?: PendingChatMessage | null
+  // My message being edited: the box holds its text, and Enter saves instead of sending
+  editing?: PendingChatMessage | null
 }>()
 
 const emit = defineEmits<{
   (e: 'send', body: string, attachmentIds: string[]): void
-  (e: 'typing' | 'cancel-reply'): void
+  (e: 'save-edit', body: string): void
+  // ↑ in an empty box: edit my last message
+  (e: 'typing' | 'cancel-reply' | 'cancel-edit' | 'edit-last'): void
 }>()
 
 interface PickedFile {
@@ -200,12 +216,33 @@ const pickerOpen = ref(false)
 const capsuleButton = 'flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/8 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60 disabled:cursor-not-allowed disabled:opacity-40 light:text-slate-500 light:hover:bg-slate-200/70 light:hover:text-slate-800'
 
 const uploading = computed(() => files.value.some(file => file.progress !== null))
-const hasContent = computed(() => text.value.trim().length > 0 || files.value.length > 0)
-const canSend = computed(() => !uploading.value && (text.value.trim().length > 0 || files.value.some(file => file.id)))
+const hasContent = computed(() => Boolean(props.editing) || text.value.trim().length > 0 || files.value.length > 0)
+const canSend = computed(() => {
+  // An edit may clear the text only when the message has files to stand on
+  if (props.editing) return text.value.trim().length > 0 || props.editing.attachments.length > 0
+  return !uploading.value && (text.value.trim().length > 0 || files.value.some(file => file.id))
+})
+
+// Editing borrows the box: whatever was being written comes back afterwards
+let textBeforeEdit = ''
+watch(() => props.editing, (message, previous) => {
+  if (message && !previous) textBeforeEdit = text.value
+  if (message) {
+    text.value = message.body ?? ''
+  } else if (previous) {
+    text.value = textBeforeEdit
+    textBeforeEdit = ''
+  }
+  nextTick(() => {
+    resize()
+    const element = textarea.value
+    if (message && element) element.setSelectionRange(element.value.length, element.value.length)
+  })
+})
 
 function onInput() {
   resize()
-  if (text.value.trim()) emit('typing')
+  if (text.value.trim() && !props.editing) emit('typing')
 }
 
 function resize() {
@@ -217,7 +254,14 @@ function resize() {
 
 function onEscape() {
   if (pickerOpen.value) closePicker()
+  else if (props.editing) emit('cancel-edit')
   else if (props.replyTo) emit('cancel-reply')
+}
+
+function onArrowUp(event: KeyboardEvent) {
+  if (props.editing || text.value || files.value.length) return
+  event.preventDefault()
+  emit('edit-last')
 }
 
 function closePicker() {
@@ -312,6 +356,10 @@ function removeFile(key: string) {
 
 function submit() {
   if (!canSend.value) return
+  if (props.editing) {
+    emit('save-edit', text.value)
+    return
+  }
   emit('send', text.value, files.value.flatMap(file => file.id ? [file.id] : []))
   files.value.forEach(release)
   text.value = ''

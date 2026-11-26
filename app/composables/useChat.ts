@@ -372,6 +372,7 @@ export function useChat() {
       hidden: false,
       attachments: [],
       reactions: [],
+      editedAt: null,
       // Shown straight away from what's on screen; the server's copy replaces it
       replyTo: replyTo
         ? { id: replyTo.id, sender: replyTo.sender, preview: previewOf(replyTo), unavailable: replyTo.deleted || replyTo.hidden }
@@ -385,6 +386,30 @@ export function useChat() {
     }
     setMessages(conversationId, [...(messages.value[conversationId] ?? []), optimistic])
     await deliver(optimistic)
+  }
+
+  /** The list preview follows a change to the conversation's newest message (an edit, say). */
+  function syncPreview(message: ChatMessage) {
+    const conversation = findConversation(message.conversationId)
+    if (!conversation?.lastMessage || conversation.lastMessage.id !== message.id) return
+    upsertConversation({ ...conversation, lastMessage: { ...conversation.lastMessage, preview: previewOf(message) } })
+  }
+
+  /** Changes the text of my own message: shown at once, then the server's copy; put back if it fails. */
+  async function editMessage(message: ChatMessage, body: string) {
+    const text = body.trim() || null
+    const edited = { ...message, body: text, editedAt: new Date().toISOString() }
+    upsertMessage(edited)
+    syncPreview(edited)
+    try {
+      const saved = await api.editMessage(message.id, text)
+      upsertMessage(saved)
+      syncPreview(saved)
+    } catch (err) {
+      upsertMessage(message)
+      syncPreview(message)
+      throw err
+    }
   }
 
   /** Reacts with an emoji, or takes it back when it's already mine: shown at once, then the server's copy. */
@@ -537,6 +562,7 @@ export function useChat() {
       case 'message.updated':
         // Only messages in the loaded window; one outside it is read fresh when the reader scrolls there
         if ((messages.value[event.data.conversationId] ?? []).some(item => item.id === event.data.id)) upsertMessage(event.data)
+        syncPreview(event.data)
         break
       case 'ack':
         upsertMessage(event.data.message)
@@ -681,7 +707,7 @@ export function useChat() {
     conversations, nextCursor, loaded, loadError, unreadTotal, messages, hasOlder, hasNewer, typing, invites, connected, activeId, incoming,
     connect, disconnect, loadConversations, refreshConversation, upsertConversation, dropConversation, findConversation,
     openThread, closeThread, loadOlder, loadNewer, jumpToLatest, catchUp, send, deleteForMe, showMessage, retry, discard, upsertMessage, markRead, notifyTyping,
-    toggleReaction,
+    toggleReaction, editMessage,
     loadInvites, loadUnread,
   }
 }

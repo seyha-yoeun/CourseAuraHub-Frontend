@@ -52,6 +52,9 @@ export function useChatApi() {
     $fetch<ChatMessage>(`/api/me/chat/conversations/${id}/messages`, { method: 'POST', body })
   const markRead = (id: number, messageId: number) =>
     $fetch<number>(`/api/me/chat/conversations/${id}/read`, { method: 'PUT', body: { messageId } })
+  /** Changes the text of my own message, within the edit window. */
+  const editMessage = (messageId: number, body: string | null) =>
+    $fetch<ChatMessage>(`/api/me/chat/messages/${messageId}`, { method: 'PATCH', body: { body } })
   const deleteMessage = (messageId: number) => $fetch<ChatMessage>(`/api/me/chat/messages/${messageId}`, { method: 'DELETE' })
   /** Removes a message from my own view only. */
   const deleteForMe = (messageId: number) => $fetch(`/api/me/chat/messages/${messageId}/for-me`, { method: 'DELETE' })
@@ -104,7 +107,7 @@ export function useChatApi() {
 
   return {
     socketTicket, conversations, unreadCount, conversation, updateConversation, openDirect, openSupport, courseChannel,
-    messages, sendMessage, markRead, deleteMessage, deleteForMe, hideMessage, react, unreact,
+    messages, sendMessage, markRead, editMessage, deleteMessage, deleteForMe, hideMessage, react, unreact,
     courseMembers, settings, saveSettings, blocks, block, unblock,
     courseGroups, createGroup, updateGroup, archiveGroup, groupMembers, invite, revokeInvite, removeMember, changeRole,
     transfer, leave, invites, acceptInvite, declineInvite,

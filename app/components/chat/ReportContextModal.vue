@@ -43,6 +43,13 @@
               <template v-else-if="message.hidden"><em>Hidden</em></template>
               <template v-else>{{ message.body || `${message.attachments.length} file(s)` }}</template>
             </p>
+            <!-- What it said before each edit: an edit can't hide what was reported -->
+            <ul v-if="editsOf(message.id).length" class="mt-1.5 flex flex-col gap-1 border-l-2 border-amber-400/40 pl-2.5">
+              <li v-for="(previous, index) in editsOf(message.id)" :key="index" class="text-xs text-white/55 light:text-slate-600">
+                <span class="font-semibold text-amber-300 light:text-amber-700">Before edit {{ formatDateTime(previous.editedAt) }}:</span>
+                <span class="whitespace-pre-line"> {{ previous.body ?? '(files only)' }}</span>
+              </li>
+            </ul>
           </template>
         </li>
       </ul>
@@ -94,6 +101,10 @@ defineEmits<{
 const api = useChatApi()
 const toast = useAppToast()
 const context = ref<ChatReportContext | null>(null)
+
+function editsOf(messageId: number) {
+  return (context.value?.edits ?? []).filter(item => item.messageId === messageId)
+}
 const loading = ref(false)
 const error = ref<string | null>(null)
 const restricting = ref<{ id: string, name: string } | null>(null)

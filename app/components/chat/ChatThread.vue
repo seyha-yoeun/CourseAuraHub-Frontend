@@ -153,6 +153,7 @@
                     :highlighted="row.message.id === highlightId"
                     :menu-open="menu && menu.message.id === row.message.id ? menu.mode : null"
                     :fresh="freshKeys.has(row.key)"
+                    :being-edited="editing?.id === row.message.id"
                     :can-react="canReactTo(row.message)"
                     @retry="retry"
                     @discard="chat.discard"
@@ -218,9 +219,13 @@
         ref="composer"
         :disabled-reason="conversation.canSend ? null : conversation.readOnlyReason"
         :reply-to="replyingTo"
+        :editing="editing"
         @send="send"
         @typing="chat.notifyTyping(conversationId)"
         @cancel-reply="replyingTo = null"
+        @save-edit="saveEdit"
+        @cancel-edit="editing = null"
+        @edit-last="editLast"
       />
     </template>
 
@@ -318,7 +323,7 @@
 
 <script setup lang="ts">
 import { useNow } from '@vueuse/core'
-import { Archive, ArrowDown, ArrowLeft, Ban, Bell, BellOff, Copy, Eye, EyeOff, Flag, Loader2, MessageCircleOff, MoreVertical, Reply as ReplyIcon, Trash2, Undo2, Upload, Users } from 'lucide-vue-next'
+import { Archive, ArrowDown, ArrowLeft, Ban, Bell, BellOff, Copy, Eye, EyeOff, Flag, Loader2, MessageCircleOff, MoreVertical, Pencil, Reply as ReplyIcon, Trash2, Undo2, Upload, Users } from 'lucide-vue-next'
 import ChatDialog from '~/components/chat/ChatDialog.vue'
 import ChatImageViewer from '~/components/chat/ChatImageViewer.vue'
 import MessageActionsMenu from '~/components/chat/MessageActionsMenu.vue'
@@ -821,6 +826,7 @@ const menuItems = computed<ChatMessageAction[]>(() => {
   const live = !message.deleted && !message.hidden && message.id > 0
   const items: ChatMessageAction[] = []
   if (live && conversation.value?.canSend) items.push({ key: 'reply', label: t('Reply'), icon: ReplyIcon, run: () => startReply(message) })
+  if (canEdit(message)) items.push({ key: 'edit', label: t('Edit'), icon: Pencil, run: () => startEdit(message) })
   if (live && message.body) items.push({ key: 'copy', label: t('Copy text'), icon: Copy, run: () => copyText(message) })
   if (live && canModerate.value && !message.mine) items.push({ key: 'hide', label: t('Hide message'), icon: EyeOff, run: () => hideMessage(message) })
   if (live && !message.mine) items.push({ key: 'report', label: t('Report'), icon: Flag, run: () => { reporting.value = message } })
@@ -860,8 +866,44 @@ const highlightId = ref<number | null>(null)
 let highlightTimer: ReturnType<typeof setTimeout> | null = null
 
 function startReply(message: PendingChatMessage) {
+  editing.value = null
   replyingTo.value = message
   nextTick(() => composer.value?.focus())
+}
+
+// ---- Editing my messages (within the edit window, like unsending) ----
+
+const EDIT_WINDOW_MS = 15 * 60 * 1000
+const editing = ref<PendingChatMessage | null>(null)
+
+function canEdit(message: PendingChatMessage) {
+  return message.mine && message.kind === 'text' && message.id > 0 && !message.deleted && !message.hidden
+    && Boolean(conversation.value?.canSend) && Date.now() - new Date(message.createdAt).getTime() < EDIT_WINDOW_MS
+}
+
+function startEdit(message: PendingChatMessage) {
+  replyingTo.value = null
+  editing.value = message
+  nextTick(() => composer.value?.focus())
+}
+
+/** ↑ in an empty message box: my newest message I can still edit. */
+function editLast() {
+  const last = [...items.value].reverse().find(canEdit)
+  if (last) startEdit(last)
+}
+
+async function saveEdit(body: string) {
+  const message = editing.value
+  editing.value = null
+  if (!message) return
+  const current = items.value.find(item => item.id === message.id) ?? message
+  if ((current.body ?? '').trim() === body.trim()) return
+  try {
+    await chat.editMessage(current, body)
+  } catch (err) {
+    toast.error(t('Message not edited'), getErrorMessage(err, t('Unable to edit the message')))
+  }
 }
 
 /** Scrolls to a quoted message (loading it first if it's outside the window) and flashes it. */
@@ -902,6 +944,7 @@ async function unsend() {
   try {
     chat.upsertMessage(await api.deleteMessage(message.id))
     if (replyingTo.value?.id === message.id) replyingTo.value = null
+    if (editing.value?.id === message.id) editing.value = null
     deleting.value = null
   } catch (err) {
     toast.error(t('Not deleted'), getErrorMessage(err, t('Unable to delete the message')))
@@ -918,6 +961,7 @@ async function removeForMe() {
   try {
     await chat.deleteForMe(message)
     if (replyingTo.value?.id === message.id) replyingTo.value = null
+    if (editing.value?.id === message.id) editing.value = null
     deleting.value = null
   } catch (err) {
     toast.error(t('Not deleted'), getErrorMessage(err, t('Unable to delete the message')))
@@ -1074,6 +1118,7 @@ watch(() => conversation.value?.lastMessage?.id, (next, previous) => {
 
 watch(() => props.conversationId, () => {
   replyingTo.value = null
+  editing.value = null
   load()
 })
 

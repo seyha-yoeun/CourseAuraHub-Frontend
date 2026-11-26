@@ -187,6 +187,15 @@
         </button>
       </div>
 
+      <!-- Edited: a quiet mark under the bubble, with when in the tooltip -->
+      <p
+        v-if="message.editedAt && !gone"
+        class="mt-0.5 px-2 text-[10.5px] text-white/35 light:text-slate-400"
+        :title="t('Edited {time}', { time: editedTime })"
+      >
+        {{ t('Edited') }}
+      </p>
+
       <!-- Sending state, and the receipt on my newest direct message -->
       <div v-if="message.pending || message.failed || receipt" class="mt-1 flex min-h-3.5 items-center gap-1.5 px-1 text-[11px] text-white/40 light:text-slate-400">
         <template v-if="message.pending">
@@ -251,6 +260,8 @@ const props = withDefaults(defineProps<{
   fresh?: boolean
   // The viewer may react (they can send in this conversation)
   canReact?: boolean
+  // It's in the message box being edited
+  beingEdited?: boolean
 }>(), {
   position: 'single',
   showSender: true,
@@ -261,6 +272,7 @@ const props = withDefaults(defineProps<{
   menuOpen: null,
   fresh: false,
   canReact: false,
+  beingEdited: false,
 })
 
 const emit = defineEmits<{
@@ -282,6 +294,9 @@ const openButton = 'bg-white/10 text-white light:bg-slate-200 light:text-slate-8
 const time = computed(() => new Date(props.message.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))
 const fullTime = computed(() => new Date(props.message.createdAt).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))
 const gone = computed(() => props.message.deleted || props.message.hidden)
+const editedTime = computed(() => props.message.editedAt
+  ? new Date(props.message.editedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  : '')
 const live = computed(() => !gone.value && props.message.id > 0)
 
 const reactions = computed(() => gone.value ? [] : props.message.reactions ?? [])
@@ -328,6 +343,7 @@ const bubbleClass = computed(() => {
   if (message.pending) classes.push('opacity-70')
   // An outline, not a ring: my bubble's own shadow would hide a ring
   if (message.failed) classes.push('outline-2 outline-offset-2 outline-rose-500/70')
+  else if (props.beingEdited) classes.push('outline-2 outline-offset-2 outline-amber-400/80')
   if (props.highlighted) classes.push('chat-highlight')
   return classes
 })
