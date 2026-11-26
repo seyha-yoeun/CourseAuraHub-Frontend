@@ -98,14 +98,16 @@
                   :class="isActive(item.to) ? '' : 'text-white/45 group-hover:text-white/80 light:text-slate-500 light:group-hover:text-slate-700'"
                 />
                 <span class="truncate transition-opacity" :class="labelFade">{{ t(item.label) }}</span>
+                <!-- Keyed by its value, so a new count pops in -->
                 <span
                   v-if="item.badge"
-                  class="ml-auto rounded-full px-1.75 py-px text-[11px] font-semibold tabular-nums transition-opacity"
+                  :key="item.badge"
+                  class="chat-reaction-pop ml-auto rounded-full px-1.75 py-px text-[11px] font-semibold tabular-nums transition-opacity"
                   :class="[
                     labelFade,
                     isActive(item.to)
                       ? 'bg-brand-500/25 text-brand-200 light:bg-brand-100 light:text-brand-700'
-                      : 'bg-white/8 text-white/55 light:bg-slate-100 light:text-slate-500'
+                      : 'bg-brand-500 text-white shadow-[0_2px_8px_-2px_rgba(14,124,90,0.7)]'
                   ]"
                 >
                   {{ item.badge }}
@@ -148,6 +150,8 @@ import {
   ClipboardCheck,
   FolderTree,
   HelpCircle,
+  LifeBuoy,
+  MessageCircle,
   Gift,
   Route,
   Presentation,
@@ -174,6 +178,7 @@ import {
 import type { Component } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import AuthLogo from '~/components/auth/AuthLogo.vue'
+import { useChat } from '~/composables/useChat'
 
 const { t } = useT()
 
@@ -191,6 +196,13 @@ defineEmits(['toggle', 'close-mobile'])
 
 const route = useRoute()
 const auth = useAuth()
+const chat = useChat()
+
+// Unread chat messages, kept live by the chat connection the header opens
+const messagesBadge = computed(() => {
+  const count = chat.unreadTotal.value
+  return count > 0 ? (count > 99 ? '99+' : String(count)) : undefined
+})
 
 interface NavItem {
   to: string
@@ -230,6 +242,7 @@ const navSections = computed<{ label: string, items: NavItem[] }[]>(() => {
         label: 'Learn',
         items: [
           { to: '/my-learning', label: 'My Learning', icon: GraduationCap },
+          { to: '/chat', label: 'Messages', icon: MessageCircle, badge: messagesBadge.value },
           { to: '/live-sessions', label: 'Live Sessions', icon: Video },
           { to: '/achievements', label: 'Achievements', icon: Trophy },
           { to: '/leaderboard', label: 'Leaderboard', icon: BarChart3 },
@@ -266,6 +279,8 @@ const navSections = computed<{ label: string, items: NavItem[] }[]>(() => {
       items: [
         { to: '/', label: 'Dashboard', icon: LayoutDashboard },
         { to: '/analytics', label: 'Analytics', icon: BarChart3 },
+        { to: '/chat', label: 'Messages', icon: MessageCircle, badge: messagesBadge.value },
+        { to: '/admin/chat/support', label: 'Support Inbox', icon: LifeBuoy },
       ],
     },
     {

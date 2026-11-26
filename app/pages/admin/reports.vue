@@ -17,7 +17,7 @@
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2 text-xs">
-                <span class="rounded-full border border-brand-500/30 bg-brand-500/12 px-2 py-0.5 font-semibold capitalize text-brand-300 light:border-brand-200 light:bg-brand-50 light:text-brand-700">{{ report.targetType }}</span>
+                <span class="rounded-full border border-brand-500/30 bg-brand-500/12 px-2 py-0.5 font-semibold capitalize text-brand-300 light:border-brand-200 light:bg-brand-50 light:text-brand-700">{{ report.targetType === 'chat_message' ? 'chat message' : report.targetType }}</span>
                 <span v-if="report.reportsOnTarget > 1" class="rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-semibold text-rose-300 light:border-rose-200 light:bg-rose-50 light:text-rose-600">{{ t('{reportsOnTarget} reports', { reportsOnTarget: report.reportsOnTarget }) }}</span>
                 <NuxtLink v-if="report.courseSlug" :to="`/courses/${report.courseSlug}`" class="text-white/50 no-underline hover:text-brand-300 light:text-slate-500">{{ report.courseSlug }}</NuxtLink>
                 <span class="text-white/40 light:text-slate-400">{{ formatDateTime(report.createdAt) }}</span>
@@ -29,6 +29,7 @@
               <p class="mt-2 text-xs text-white/65 light:text-slate-600"><span class="font-semibold">{{ t('Reason:') }}</span> {{ report.reason }}</p>
             </div>
             <div class="flex shrink-0 gap-2">
+              <button v-if="report.targetType === 'chat_message'" type="button" :class="neutralAction" @click="contextReportId = report.id">View conversation</button>
               <button type="button" :class="neutralAction" :disabled="busyId === report.id" @click="dismiss(report)">{{ t('Dismiss') }}</button>
               <button type="button" :class="dangerAction" :disabled="busyId === report.id" @click="hiding = report">{{ t('Hide Content') }}</button>
             </div>
@@ -44,7 +45,7 @@
     <PromptModal
       :is-open="Boolean(hiding)"
       :title="t('Hide Content')"
-      :description="`This ${hiding?.targetType ?? 'post'} disappears for everyone, and every open report on it is closed.`"
+      :description="`This ${hiding?.targetType === 'chat_message' ? 'message' : hiding?.targetType ?? 'post'} disappears for everyone, and every open report on it is closed.`"
       :confirm-label="t('Hide')"
       tone="danger"
       :show-input="false"
@@ -52,6 +53,8 @@
       @close="hiding = null"
       @confirm="hide"
     />
+
+    <ReportContextModal :report-id="contextReportId" @close="contextReportId = null" />
   </div>
 </template>
 
@@ -60,6 +63,7 @@ import TablePagination from '~/components/shared/TablePagination.vue'
 import { DEFAULT_PAGE_SIZE } from '~/composables/useClientPagination'
 import type { ContentReport } from '~/types/moderation'
 import PromptModal from '~/components/shared/PromptModal.vue'
+import ReportContextModal from '~/components/chat/ReportContextModal.vue'
 import { useAppToast } from '~/composables/useAppToast'
 import { useModeration } from '~/composables/useModeration'
 import { getErrorMessage } from '~/utils/apiError'
@@ -86,6 +90,8 @@ const total = computed(() => data.value?.totalElements ?? 0)
 
 const busyId = ref<number | null>(null)
 const hiding = ref<ContentReport | null>(null)
+// A reported chat message opened with its surrounding messages (audited)
+const contextReportId = ref<number | null>(null)
 
 async function hide() {
   const report = hiding.value
@@ -93,7 +99,7 @@ async function hide() {
   busyId.value = report.id
   try {
     await hideReported(report.id)
-    toast.success(t('Content Hidden'), `The ${report.targetType} is no longer visible.`)
+    toast.success(t('Content Hidden'), `The ${report.targetType === 'chat_message' ? 'message' : report.targetType} is no longer visible.`)
     hiding.value = null
     await refresh()
   } catch (err) {

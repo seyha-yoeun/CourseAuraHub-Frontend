@@ -17,8 +17,11 @@
         <ArrowLeft :size="15" class="shrink-0" />
         <span class="truncate">{{ course.title }}</span>
       </NuxtLink>
-      <div v-if="curriculum.enrolled && curriculum.progress" class="w-full sm:w-64">
-        <ProgressBar :value="curriculum.progress.progressPercent" />
+      <div v-if="curriculum.enrolled" class="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+        <CourseChatButtons :slug="slug" />
+        <div v-if="curriculum.progress" class="w-full sm:w-64">
+          <ProgressBar :value="curriculum.progress.progressPercent" />
+        </div>
       </div>
     </div>
 
@@ -236,6 +239,7 @@ import {
 } from 'lucide-vue-next'
 import type { Certificate, Course, Curriculum, Lesson, LessonProgressResult } from '~/types'
 import ProgressBar from '~/components/learning/ProgressBar.vue'
+import CourseChatButtons from '~/components/chat/CourseChatButtons.vue'
 import LessonTranscript from '~/components/learning/LessonTranscript.vue'
 import CurriculumOutline from '~/components/learning/CurriculumOutline.vue'
 import CodingExercise from '~/components/learning/CodingExercise.vue'

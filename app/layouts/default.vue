@@ -34,6 +34,9 @@
 
       <AppFooter />
     </div>
+
+    <!-- New chat messages while you're elsewhere in the app -->
+    <ChatMessagePopups v-if="auth.isAuthenticated" />
   </div>
 </template>
 
@@ -41,6 +44,7 @@
 import AppSidebar from '~/components/layout/AppSidebar.vue'
 import AppHeader from '~/components/layout/AppHeader.vue'
 import AppFooter from '~/components/layout/AppFooter.vue'
+import ChatMessagePopups from '~/components/chat/ChatMessagePopups.vue'
 import { useAuth } from '~/composables/useAuth'
 
 const { t } = useT()

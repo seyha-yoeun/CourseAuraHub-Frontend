@@ -28,6 +28,7 @@ export const EMAIL_TYPE_LABELS: Record<string, string> = {
   member_card: 'Member card',
   payout: 'Payouts',
   lesson_question: 'Lesson questions',
+  chat_message: 'Chat messages',
   assignment: 'Assignments',
   course_review: 'Course reviews',
   course_survey: 'Course surveys',

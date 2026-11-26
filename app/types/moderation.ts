@@ -1,6 +1,6 @@
-export type ReportTargetType = 'review' | 'question' | 'answer'
+export type ReportTargetType = 'review' | 'question' | 'answer' | 'chat_message'
 
-/** A learner's report on a review, question or answer, waiting for an admin. */
+/** A learner's report on a review, question, answer or chat message, waiting for an admin. */
 export interface ContentReport {
   id: number
   targetType: ReportTargetType

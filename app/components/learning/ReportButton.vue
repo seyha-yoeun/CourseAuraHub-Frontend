@@ -4,7 +4,7 @@
       type="button"
       class="inline-flex cursor-pointer items-center gap-1 rounded-lg px-1.5 py-1 text-[11px] font-semibold text-white/40 transition-colors hover:bg-white/5 hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60 light:text-slate-400 light:hover:bg-slate-100 light:hover:text-rose-600"
       :title="t('Report')"
-      :aria-label="t('Report this {type}', { type: t(targetType) })"
+      :aria-label="t('Report this {type}', { type: t(typeLabel) })"
       @click="open = true"
     >
       <Flag :size="12" />
@@ -13,7 +13,7 @@
 
     <PromptModal
       :is-open="open"
-      :title="t('Report this {type}', { type: t(targetType) })"
+      :title="t('Report this {type}', { type: t(typeLabel) })"
       :description="t('An admin will review it. Reports are anonymous to the author.')"
       :label="t('What is wrong with it?')"
       :placeholder="t('Spam, abuse, off-topic...')"
@@ -44,6 +44,8 @@ const props = defineProps<{
 
 const { t } = useT()
 const toast = useAppToast()
+// The API value reads oddly in a sentence ("chat_message")
+const typeLabel = computed(() => props.targetType === 'chat_message' ? 'message' : props.targetType)
 const { reportContent } = useModeration()
 
 const open = ref(false)

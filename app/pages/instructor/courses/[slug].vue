@@ -13,6 +13,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
         <NuxtLink :to="`/instructor/analytics/${data.course.slug}`" class="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-semibold text-slate-200 no-underline transition-colors hover:bg-white/10 light:border-slate-200 light:bg-slate-100 light:text-slate-700">{{ t('Analytics') }}</NuxtLink>
+        <CourseChatButtons v-if="data.course.status === 'published'" :slug="data.course.slug" :groups="false" />
         <CourseExportButtons :slug="data.course.slug" />
         <button v-if="data.course.status === 'draft'" type="button" class="cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 border-brand-500/40 bg-brand-500 text-white hover:bg-brand-600" :disabled="submitting" @click="submit">{{ t('Send for Review') }}</button>
         </div>
@@ -57,6 +58,7 @@
 <script setup lang="ts">
 import QuizAttemptGrants from '~/components/courses/QuizAttemptGrants.vue'
 import CourseExportButtons from '~/components/courses/CourseExportButtons.vue'
+import CourseChatButtons from '~/components/chat/CourseChatButtons.vue'
 import CourseStatusBadge from '~/components/courses/CourseStatusBadge.vue'
 import RevisionPanel from '~/components/courses/RevisionPanel.vue'
 import CurriculumEditor from '~/components/courses/CurriculumEditor.vue'
