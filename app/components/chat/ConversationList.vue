@@ -130,9 +130,13 @@
         <button v-if="filter !== 'all' && !search" type="button" :class="neutralAction" class="mt-1" @click="filter = 'all'">{{ t('Show all') }}</button>
       </div>
 
+      <template v-for="(item, index) in filtered" :key="item.id">
+      <!-- Pinned conversations lead the list under their own heading -->
+      <p v-if="index === 0 && item.pinned" :class="sectionLabel">
+        <Pin :size="11" class="rotate-45" /> {{ t('Pinned') }}
+      </p>
+      <p v-else-if="!item.pinned && index > 0 && filtered[index - 1]?.pinned" :class="sectionLabel">{{ t('All messages') }}</p>
       <NuxtLink
-        v-for="item in filtered"
-        :key="item.id"
         :to="`/chat/${item.id}`"
         class="relative flex items-center gap-3 rounded-xl px-2.5 py-2.5 no-underline transition-colors"
         :class="item.id === activeId
@@ -145,6 +149,7 @@
           <div class="flex items-center gap-1.5">
             <span class="truncate text-[13px] font-semibold text-slate-100 light:text-slate-900" :class="item.unread ? 'font-bold' : ''">{{ titleOf(item) }}</span>
             <BellOff v-if="item.muted" :size="12" class="shrink-0 text-white/35 light:text-slate-400" :aria-label="t('Muted')" />
+            <Pin v-if="item.pinned" :size="12" class="shrink-0 rotate-45 text-brand-300 light:text-brand-600" :aria-label="t('Pinned')" />
             <span v-if="item.lastMessage" class="ml-auto shrink-0 text-[11px] text-white/40 light:text-slate-400">{{ formatTimeAgo(item.lastMessage.createdAt) }}</span>
           </div>
           <div class="flex items-center gap-2">
@@ -167,6 +172,7 @@
           </div>
         </div>
       </NuxtLink>
+      </template>
 
       <!-- The next page loads before the reader reaches the end of the list -->
       <div v-if="chat.nextCursor.value && !search" ref="moreSentinel" class="flex justify-center py-3" aria-hidden="true">
@@ -179,7 +185,7 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { BellOff, CheckCheck, Eye, EyeOff, Loader2, MailPlus, MessagesSquare, Search, SearchX, Settings, SquarePen } from 'lucide-vue-next'
+import { BellOff, CheckCheck, Eye, EyeOff, Loader2, MailPlus, MessagesSquare, Pin, Search, SearchX, Settings, SquarePen } from 'lucide-vue-next'
 import type { ChatConversation } from '~/types/chat'
 import { useAppToast } from '~/composables/useAppToast'
 import { useChatApi } from '~/composables/useChatApi'
@@ -220,6 +226,7 @@ watch(moreSentinel, (sentinel) => {
 
 onBeforeUnmount(() => observer?.disconnect())
 
+const sectionLabel = 'flex items-center gap-1 px-2.5 pt-2 pb-1 text-[10.5px] font-bold tracking-wide text-white/40 uppercase light:text-slate-400'
 const iconButton = 'cursor-pointer rounded-lg p-2 text-white/60 transition-colors hover:bg-white/8 hover:text-white light:text-slate-500 light:hover:bg-slate-100 light:hover:text-slate-900'
 
 type Filter = 'all' | 'unread' | 'direct' | 'groups' | 'hidden'

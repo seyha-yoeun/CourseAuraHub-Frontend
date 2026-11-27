@@ -862,6 +862,11 @@ const headerMenuItems = computed<ChatMessageAction[]>(() => {
       ? { key: 'unblock', label: t('Unblock {name}', { name: title.value }), icon: Ban, run: unblockPeer }
       : { key: 'block', label: t('Block {name}', { name: title.value }), icon: Ban, danger: true, run: () => { blockOpen.value = true } })
   }
+  if (value.myRole && !value.hidden) {
+    items.push(value.pinned
+      ? { key: 'unpin-chat', label: t('Unpin from top'), icon: PinOff, run: () => setConversationPinned(false) }
+      : { key: 'pin-chat', label: t('Pin to top'), icon: Pin, run: () => setConversationPinned(true) })
+  }
   if (value.myRole) {
     items.push(value.hidden
       ? { key: 'unhide', label: t('Show in my list'), icon: Eye, run: () => restoreConversation(props.conversationId) }
@@ -976,6 +981,18 @@ async function setPinned(messageId: number, pinned: boolean) {
     toast.success(pinned ? t('Message pinned') : t('Message unpinned'))
   } catch (err) {
     toast.error(pinned ? t('Not pinned') : t('Not unpinned'), getErrorMessage(err, t('Unable to update pinned messages')))
+  }
+}
+
+/** Keeps this conversation at the top of my list, or stops. */
+async function setConversationPinned(pinned: boolean) {
+  try {
+    const updated = await api.updateConversation(props.conversationId, { pinned })
+    chat.upsertConversation(updated)
+    if (local.value?.id === updated.id) local.value = updated
+    toast.success(pinned ? t('Pinned to the top of your list') : t('Unpinned from the top of your list'))
+  } catch (err) {
+    toast.error(t('Not saved'), getErrorMessage(err, t('Unable to update the conversation')))
   }
 }
 

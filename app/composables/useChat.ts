@@ -56,8 +56,9 @@ export function newClientId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
+/** Pinned conversations first, then the most recent activity. */
 function byActivity(a: ChatConversation, b: ChatConversation) {
-  return b.lastActivityAt.localeCompare(a.lastActivityAt) || b.id - a.id
+  return Number(b.pinned) - Number(a.pinned) || b.lastActivityAt.localeCompare(a.lastActivityAt) || b.id - a.id
 }
 
 /** The reactions with mine moved to `emoji` (or taken off when null), as the server will count them. */

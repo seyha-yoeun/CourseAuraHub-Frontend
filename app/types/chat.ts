@@ -136,6 +136,8 @@ export interface ChatConversation {
   muted: boolean
   /** I hid it from my list and no message has arrived since */
   hidden: boolean
+  /** I keep it at the top of my list */
+  pinned: boolean
   canSend: boolean
   /** Why you can't send right now, or null when you can */
   readOnlyReason: string | null

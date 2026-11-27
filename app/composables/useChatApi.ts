@@ -39,7 +39,7 @@ export function useChatApi() {
     $fetch<ChatConversationPage>(`/api/me/chat/conversations`, { query: q({ cursor, limit, hidden: hidden ? 'true' : null }) })
   const unreadCount = () => $fetch<ChatUnreadCount>(`/api/me/chat/unread-count`)
   const conversation = (id: number) => $fetch<ChatConversation>(`/api/me/chat/conversations/${id}`)
-  const updateConversation = (id: number, body: { muted?: boolean, hidden?: boolean }) =>
+  const updateConversation = (id: number, body: { muted?: boolean, hidden?: boolean, pinned?: boolean }) =>
     $fetch<ChatConversation>(`/api/me/chat/conversations/${id}`, { method: 'PATCH', body })
   const openDirect = (userId: string) =>
     $fetch<ChatConversation>(`/api/me/chat/conversations/direct`, { method: 'POST', body: { userId } })
