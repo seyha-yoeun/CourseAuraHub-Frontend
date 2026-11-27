@@ -158,7 +158,10 @@
               <span class="truncate">{{ typingIn(item.id) }}</span>
             </p>
             <p v-else class="truncate text-xs" :class="item.unread ? 'font-semibold text-white/85 light:text-slate-800' : 'text-white/45 light:text-slate-500'">
-              <template v-if="item.lastMessage">
+              <template v-if="draftOf(item)">
+                <span class="font-semibold text-rose-300 light:text-rose-600">{{ t('Draft') }}:</span> {{ draftOf(item) }}
+              </template>
+              <template v-else-if="item.lastMessage">
                 <span v-if="isMine(item)">{{ t('You') }}: </span>
                 <span v-else-if="item.lastMessage.sender && item.type !== 'direct'">{{ item.lastMessage.sender.name }}: </span>{{ t(item.lastMessage.preview) }}
               </template>
@@ -194,11 +197,12 @@ import ChatAvatar from '~/components/chat/ChatAvatar.vue'
 import TypingDots from '~/components/chat/TypingDots.vue'
 import { useAuthStore } from '~/composables/useAuth'
 import { useChat } from '~/composables/useChat'
+import { useChatDrafts } from '~/composables/useChatDrafts'
 import { formatTimeAgo } from '~/utils/dateTime'
 import { inputClass, neutralAction } from '~/utils/ui'
 
 /** My conversations, newest activity first, with unread counts and who is typing. */
-defineProps<{
+const props = defineProps<{
   activeId?: number | null
 }>()
 
@@ -208,6 +212,14 @@ defineEmits<{
 
 const { t } = useT()
 const chat = useChat()
+const chatDrafts = useChatDrafts()
+onMounted(chatDrafts.load)
+
+/** My unsent text in another conversation, shown instead of its last message. */
+function draftOf(item: ChatConversation) {
+  if (item.id === props.activeId) return ''
+  return (chatDrafts.drafts.value[item.id] ?? '').trim().replace(/\s+/g, ' ')
+}
 const auth = useAuthStore()
 const search = ref('')
 const listScroller = ref<HTMLElement | null>(null)

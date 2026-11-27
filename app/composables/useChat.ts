@@ -10,6 +10,7 @@ import type {
   PendingChatMessage,
 } from '~/types/chat'
 import { useAppToast } from '~/composables/useAppToast'
+import { useChatDrafts } from '~/composables/useChatDrafts'
 import { useChatApi } from '~/composables/useChatApi'
 
 const PAGE_SIZE = 30
@@ -90,6 +91,7 @@ export function previewOf(message: ChatMessage) {
 export function useChat() {
   const api = useChatApi()
   const toast = useAppToast()
+  const drafts = useChatDrafts()
 
   const conversations = useState<ChatConversation[]>('chat-conversations', () => [])
   const nextCursor = useState<string | null>('chat-next-cursor', () => null)
@@ -712,6 +714,8 @@ export function useChat() {
     threadOrder = []
     typing.value = {}
     incoming.value = null
+    // A shared computer shouldn't keep someone's unsent messages after they sign out
+    drafts.clearAll()
     invites.value = []
     connected.value = false
     activeId.value = null

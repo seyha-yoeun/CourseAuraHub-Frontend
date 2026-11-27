@@ -287,6 +287,7 @@
       <p class="sr-only" aria-live="polite">{{ typingText }}</p>
       <MessageComposer
         ref="composer"
+        :conversation-id="conversationId"
         :disabled-reason="conversation.canSend ? null : conversation.readOnlyReason"
         :reply-to="replyingTo"
         :editing="editing"

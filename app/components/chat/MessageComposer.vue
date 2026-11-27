@@ -169,6 +169,7 @@ import { Check, FileText, Lock, Paperclip, Pencil, Reply, SendHorizontal, Smile,
 import type { PendingChatMessage } from '~/types/chat'
 import ChatEmojiPicker from '~/components/chat/ChatEmojiPicker.vue'
 import { useAppToast } from '~/composables/useAppToast'
+import { useChatDrafts } from '~/composables/useChatDrafts'
 import { useFileUpload } from '~/composables/useFileUpload'
 import { getErrorMessage } from '~/utils/apiError'
 
@@ -181,6 +182,8 @@ const RING = 2 * Math.PI * 15
 
 /** The message box: Enter sends, Shift+Enter starts a new line; files upload first and go with the message. */
 const props = defineProps<{
+  // Whose draft this box keeps
+  conversationId?: number | null
   disabledReason?: string | null
   // The message this one will reply to
   replyTo?: PendingChatMessage | null
@@ -354,6 +357,33 @@ function removeFile(key: string) {
   files.value = files.value.filter(file => file.key !== key)
 }
 
+// ---- Draft: unsent text survives switching conversations and reloads (useChatDrafts) ----
+
+const drafts = useChatDrafts()
+let draftTimer: ReturnType<typeof setTimeout> | null = null
+
+function saveDraftNow() {
+  if (draftTimer) clearTimeout(draftTimer)
+  draftTimer = null
+  if (props.conversationId && !props.editing) drafts.set(props.conversationId, text.value)
+}
+
+watch(text, () => {
+  // The text of a message being edited isn't a draft
+  if (!props.conversationId || props.editing) return
+  if (draftTimer) clearTimeout(draftTimer)
+  draftTimer = setTimeout(saveDraftNow, 400)
+})
+
+onMounted(() => {
+  if (!props.conversationId || props.editing) return
+  const saved = drafts.get(props.conversationId)
+  if (saved && !text.value) {
+    text.value = saved
+    nextTick(resize)
+  }
+})
+
 function submit() {
   if (!canSend.value) return
   if (props.editing) {
@@ -361,6 +391,9 @@ function submit() {
     return
   }
   emit('send', text.value, files.value.flatMap(file => file.id ? [file.id] : []))
+  if (draftTimer) clearTimeout(draftTimer)
+  draftTimer = null
+  if (props.conversationId) drafts.clear(props.conversationId)
   files.value.forEach(release)
   text.value = ''
   files.value = []
@@ -368,7 +401,11 @@ function submit() {
   nextTick(resize)
 }
 
-onBeforeUnmount(() => files.value.forEach(release))
+onBeforeUnmount(() => {
+  files.value.forEach(release)
+  // Leaving mid-sentence keeps what was typed
+  if (draftTimer) saveDraftNow()
+})
 
 defineExpose({ focus: () => textarea.value?.focus(), addFiles })
 </script>
