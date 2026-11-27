@@ -33,46 +33,89 @@
         </div>
       </Transition>
 
-      <!-- Files going with the next message: pictures as thumbnails, with an upload ring while they upload -->
-      <ul v-if="files.length" class="mb-2 flex gap-2 overflow-x-auto pt-1 pb-1">
-        <li
-          v-for="file in files"
-          :key="file.key"
-          class="relative size-16 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-white/5 light:border-slate-200 light:bg-slate-50"
-          :title="file.name"
-        >
-          <img v-if="file.previewUrl" :src="file.previewUrl" :alt="file.name" class="size-full object-cover">
-          <div v-else class="flex size-full flex-col items-center justify-center gap-1 bg-rose-500/12 text-rose-300 light:bg-rose-50 light:text-rose-600">
-            <FileText :size="18" />
-            <span class="max-w-full truncate px-1.5 text-[9.5px] font-semibold">{{ file.name }}</span>
-          </div>
-          <div v-if="file.progress !== null" class="absolute inset-0 flex items-center justify-center bg-black/45" role="progressbar" :aria-label="t('Uploading {name}', { name: file.name })" :aria-valuenow="file.progress" aria-valuemin="0" aria-valuemax="100">
-            <svg viewBox="0 0 36 36" class="size-8 -rotate-90" aria-hidden="true">
-              <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="3" />
-              <circle
-                cx="18"
-                cy="18"
-                r="15"
-                fill="none"
-                stroke="white"
-                stroke-width="3"
-                stroke-linecap="round"
-                :stroke-dasharray="RING"
-                :stroke-dashoffset="RING * (1 - file.progress / 100)"
-                class="transition-[stroke-dashoffset] duration-200"
-              />
-            </svg>
-          </div>
-          <button
-            type="button"
-            class="absolute top-1 right-1 flex size-5 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white transition-colors hover:bg-black/85"
-            :aria-label="t('Remove {name}', { name: file.name })"
-            @click="removeFile(file.key)"
+      <!-- Files going with the next message: pictures as thumbnails, with an upload ring while they upload; a click
+           on one adds a caption to it -->
+      <div v-if="files.length" class="mb-2 flex items-start gap-2">
+        <ul class="flex min-w-0 flex-1 gap-2 overflow-x-auto pt-1 pb-1">
+          <li
+            v-for="file in files"
+            :key="file.key"
+            class="relative size-16 shrink-0 overflow-hidden rounded-xl border bg-white/5 transition-shadow light:bg-slate-50"
+            :class="captioning === file.key ? 'border-brand-400 ring-2 ring-brand-400/50' : 'border-white/10 light:border-slate-200'"
+            :title="file.caption || file.name"
           >
-            <X :size="11" />
-          </button>
-        </li>
-      </ul>
+            <img v-if="file.previewUrl" :src="file.previewUrl" :alt="file.name" class="size-full object-cover">
+            <div v-else class="flex size-full flex-col items-center justify-center gap-1 bg-rose-500/12 text-rose-300 light:bg-rose-50 light:text-rose-600">
+              <FileText :size="18" />
+              <span class="max-w-full truncate px-1.5 text-[9.5px] font-semibold">{{ file.name }}</span>
+            </div>
+            <div v-if="file.progress !== null" class="absolute inset-0 flex items-center justify-center bg-black/45" role="progressbar" :aria-label="t('Uploading {name}', { name: file.name })" :aria-valuenow="file.progress" aria-valuemin="0" aria-valuemax="100">
+              <svg viewBox="0 0 36 36" class="size-8 -rotate-90" aria-hidden="true">
+                <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="3" />
+                <circle
+                  cx="18"
+                  cy="18"
+                  r="15"
+                  fill="none"
+                  stroke="white"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                  :stroke-dasharray="RING"
+                  :stroke-dashoffset="RING * (1 - file.progress / 100)"
+                  class="transition-[stroke-dashoffset] duration-200"
+                />
+              </svg>
+            </div>
+            <button
+              type="button"
+              class="absolute inset-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-inset"
+              :aria-label="t('Add a caption to {name}', { name: file.name })"
+              :aria-pressed="captioning === file.key"
+              @click="toggleCaption(file.key)"
+            />
+            <span v-if="file.caption.trim()" class="pointer-events-none absolute bottom-1 left-1 flex size-4.5 items-center justify-center rounded-full bg-brand-500 text-white" aria-hidden="true">
+              <MessageSquareText :size="10" />
+            </span>
+            <button
+              type="button"
+              class="absolute top-1 right-1 flex size-5 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white transition-colors hover:bg-black/85"
+              :aria-label="t('Remove {name}', { name: file.name })"
+              @click="removeFile(file.key)"
+            >
+              <X :size="11" />
+            </button>
+          </li>
+        </ul>
+        <!-- Pictures are made smaller to send; HD sends them as they are -->
+        <button
+          v-if="canShrink"
+          type="button"
+          class="mt-1 shrink-0 cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-extrabold tracking-wide transition-colors"
+          :class="hd ? 'border-brand-400 bg-brand-500 text-white' : 'border-white/15 text-white/55 hover:bg-white/8 hover:text-white light:border-slate-300 light:text-slate-500 light:hover:bg-slate-100 light:hover:text-slate-800'"
+          :aria-pressed="hd"
+          :title="hd ? t('Pictures go at full quality') : t('Pictures are made smaller to send faster. Turn on HD to send them as they are.')"
+          @click="hd = !hd"
+        >
+          HD
+        </button>
+      </div>
+      <div v-if="captionFile" class="mb-2 flex items-center gap-2">
+        <MessageSquareText :size="15" class="shrink-0 text-white/40 light:text-slate-400" aria-hidden="true" />
+        <input
+          ref="captionInput"
+          v-model="captionFile.caption"
+          type="text"
+          :maxlength="MAX_CAPTION"
+          :placeholder="t('Add a caption for {name}', { name: captionFile.name })"
+          :aria-label="t('Caption for {name}', { name: captionFile.name })"
+          class="min-w-0 flex-1 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[13px] text-slate-100 placeholder:text-white/35 focus:border-brand-400/60 focus:outline-none light:border-slate-200 light:bg-white light:text-slate-900 light:placeholder:text-slate-400"
+          @keydown.enter.prevent="closeCaption"
+          @keydown.esc.stop.prevent="closeCaption"
+        >
+        <button type="button" class="cursor-pointer rounded-full p-1.5 text-white/50 hover:bg-white/10 hover:text-white light:text-slate-500 light:hover:bg-slate-200" :aria-label="t('Done')" @click="closeCaption">
+          <Check :size="14" />
+        </button>
+      </div>
 
       <!-- Formatting: wraps the selected text, so nobody has to remember the marks -->
       <Transition
@@ -228,8 +271,8 @@
 </template>
 
 <script setup lang="ts">
-import { Bold, Check, Code, FileText, Italic, Lock, Paperclip, Pencil, Reply, SendHorizontal, Smile, SquareCode, Strikethrough, Type as TypeIcon, X } from 'lucide-vue-next'
-import type { ChatPerson, PendingChatMessage } from '~/types/chat'
+import { Bold, Check, Code, FileText, Italic, Lock, MessageSquareText, Paperclip, Pencil, Reply, SendHorizontal, Smile, SquareCode, Strikethrough, Type as TypeIcon, X } from 'lucide-vue-next'
+import type { ChatOutgoingFile, ChatPerson, PendingChatMessage } from '~/types/chat'
 import ChatAvatar from '~/components/chat/ChatAvatar.vue'
 import { useAuthStore } from '~/composables/useAuth'
 import { useChatApi } from '~/composables/useChatApi'
@@ -239,11 +282,13 @@ import { useChatDrafts } from '~/composables/useChatDrafts'
 import { stripFormatting } from '~/utils/chatText'
 import { useFileUpload } from '~/composables/useFileUpload'
 import { getErrorMessage } from '~/utils/apiError'
+import { compressImage } from '~/utils/imageCompress'
 
 const MAX_LENGTH = 4000
 const MAX_FILES = 5
 const MAX_BYTES = 25 * 1024 * 1024
 const ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf'
+const MAX_CAPTION = 300
 // Circumference of the upload ring (r = 15)
 const RING = 2 * Math.PI * 15
 
@@ -261,7 +306,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'send', body: string, attachmentIds: string[], mentions: ChatPerson[]): void
+  (e: 'send', body: string, files: ChatOutgoingFile[], mentions: ChatPerson[]): void
   (e: 'save-edit', body: string, mentions: ChatPerson[]): void
   // ↑ in an empty box: edit my last message
   (e: 'typing' | 'cancel-reply' | 'cancel-edit' | 'edit-last'): void
@@ -270,10 +315,18 @@ const emit = defineEmits<{
 interface PickedFile {
   key: string
   name: string
+  // The uploaded file's id, once it's up
   id: string | null
   progress: number | null
   // A local thumbnail for pictures (an object URL, released when the file goes)
   previewUrl: string | null
+  caption: string
+  // What was picked, and its smaller copy (the same file when it can't be made smaller); null while it's made
+  source: File
+  small: File | null
+  // The file the current upload sends, and a counter that lets an upload overtaken by an HD switch be ignored
+  sending: File | null
+  attempt: number
 }
 
 const { t } = useT()
@@ -281,6 +334,11 @@ const toast = useAppToast()
 const { upload } = useFileUpload()
 const text = ref('')
 const files = ref<PickedFile[]>([])
+// Send pictures as picked instead of smaller
+const hd = ref(false)
+// The file whose caption is being written
+const captioning = ref<string | null>(null)
+const captionInput = ref<HTMLInputElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 const textarea = ref<HTMLTextAreaElement | null>(null)
 const pickerOpen = ref(false)
@@ -288,6 +346,9 @@ const pickerOpen = ref(false)
 const capsuleButton = 'flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/8 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60 disabled:cursor-not-allowed disabled:opacity-40 light:text-slate-500 light:hover:bg-slate-200/70 light:hover:text-slate-800'
 
 const uploading = computed(() => files.value.some(file => file.progress !== null))
+const captionFile = computed(() => files.value.find(file => file.key === captioning.value) ?? null)
+// HD only matters when a picture was actually made smaller
+const canShrink = computed(() => files.value.some(file => file.small && file.small !== file.source))
 const hasContent = computed(() => Boolean(props.editing) || text.value.trim().length > 0 || files.value.length > 0)
 const canSend = computed(() => {
   // An edit may clear the text only when the message has files to stand on
@@ -558,18 +619,56 @@ function addFiles(picked: File[]) {
       id: null,
       progress: 0,
       previewUrl: file.type.startsWith('image/') ? URL.createObjectURL(file) : null,
+      caption: '',
+      source: file,
+      small: null,
+      sending: null,
+      attempt: 0,
     })
     files.value.push(entry)
-    upload(file, 'CHAT_ATTACHMENT', (percent) => { entry.progress = percent })
-      .then((stored) => {
-        entry.id = stored.id
-        entry.progress = null
-      })
-      .catch((err) => {
-        removeFile(entry.key)
-        toast.error(t('Upload failed'), getErrorMessage(err, t('The file could not be uploaded')))
-      })
+    prepare(entry)
   }
+}
+
+/** Makes the smaller copy of a picture, then uploads whichever the HD switch says. */
+async function prepare(entry: PickedFile) {
+  entry.small = entry.source.type.startsWith('image/') ? await compressImage(entry.source).catch(() => entry.source) : entry.source
+  sendUp(entry)
+}
+
+/** Uploads the file the HD switch picks for this entry, unless that one is already up (or going up). */
+function sendUp(entry: PickedFile) {
+  if (!entry.small) return
+  const file = hd.value ? entry.source : entry.small
+  if (entry.sending === file) return
+  const attempt = ++entry.attempt
+  entry.sending = file
+  entry.id = null
+  entry.progress = 0
+  upload(file, 'CHAT_ATTACHMENT', (percent) => { if (entry.attempt === attempt) entry.progress = percent })
+    .then((stored) => {
+      if (entry.attempt !== attempt) return
+      entry.id = stored.id
+      entry.progress = null
+    })
+    .catch((err) => {
+      if (entry.attempt !== attempt) return
+      removeFile(entry.key)
+      toast.error(t('Upload failed'), getErrorMessage(err, t('The file could not be uploaded')))
+    })
+}
+
+// Switching HD sends the pictures again in the other size (the copy already up is never sent, and is cleaned up)
+watch(hd, () => files.value.forEach(sendUp))
+
+function toggleCaption(key: string) {
+  captioning.value = captioning.value === key ? null : key
+  if (captioning.value) nextTick(() => captionInput.value?.focus())
+}
+
+function closeCaption() {
+  captioning.value = null
+  nextTick(() => textarea.value?.focus())
 }
 
 function release(file: PickedFile) {
@@ -577,6 +676,7 @@ function release(file: PickedFile) {
 }
 
 function removeFile(key: string) {
+  if (captioning.value === key) captioning.value = null
   files.value.filter(file => file.key === key).forEach(release)
   files.value = files.value.filter(file => file.key !== key)
 }
@@ -614,7 +714,10 @@ function submit() {
     emit('save-edit', text.value, currentMentions())
     return
   }
-  emit('send', text.value, files.value.flatMap(file => file.id ? [file.id] : []), currentMentions())
+  emit('send', text.value, files.value.flatMap(file => file.id
+    ? [{ fileId: file.id, caption: file.caption.trim().slice(0, MAX_CAPTION) || null }]
+    : []), currentMentions())
+  captioning.value = null
   picked.value = []
   mentionQuery.value = null
   if (draftTimer) clearTimeout(draftTimer)

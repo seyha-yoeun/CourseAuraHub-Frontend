@@ -5,6 +5,7 @@ import type {
   ChatEvent,
   ChatInvite,
   ChatMessage,
+  ChatOutgoingFile,
   ChatPerson,
   ChatReaction,
   PendingChatMessage,
@@ -365,7 +366,7 @@ export function useChat() {
 
   /** Sends a message, shown at once and confirmed by the server. A retry reuses its clientMessageId. */
   /** Sends a message, optionally as a reply to one in this thread; shown at once, confirmed by the server. */
-  async function send(conversationId: number, body: string, attachmentIds: string[] = [], me?: ChatPerson | null,
+  async function send(conversationId: number, body: string, files: ChatOutgoingFile[] = [], me?: ChatPerson | null,
     replyTo?: ChatMessage | null, mentions: ChatPerson[] = []) {
     // Reading old history: bring the newest messages back first, so the new one lands after them
     if (hasNewer.value[conversationId]) await jumpToLatest(conversationId).catch(() => {})
@@ -392,7 +393,7 @@ export function useChat() {
       mine: true,
       createdAt: new Date().toISOString(),
       pending: true,
-      attachmentIds,
+      files,
       replyToMessageId: replyTo?.id ?? null,
       mentionUserIds: mentions.flatMap(person => person.id ? [person.id] : []),
     }
@@ -469,16 +470,17 @@ export function useChat() {
   }
 
   async function deliver(message: PendingChatMessage) {
+    const files = message.files ?? []
     const payload = {
       conversationId: message.conversationId,
       clientMessageId: message.clientMessageId,
       body: message.body,
-      attachmentIds: message.attachmentIds ?? [],
+      attachmentIds: [] as string[],
       replyToMessageId: message.replyToMessageId ?? null,
       mentionUserIds: message.mentionUserIds ?? [],
     }
     // Attachments go over REST, so a file never travels in a WebSocket frame
-    if (!payload.attachmentIds.length && publish('send', payload)) {
+    if (!files.length && publish('send', payload)) {
       // No ack (the connection dropped mid-send): offer a retry, which the clientMessageId makes safe
       setTimeout(() => {
         const still = (messages.value[message.conversationId] ?? [])
@@ -491,7 +493,7 @@ export function useChat() {
       const saved = await api.sendMessage(message.conversationId, {
         clientMessageId: payload.clientMessageId!,
         body: payload.body,
-        attachmentIds: payload.attachmentIds,
+        attachments: files.length ? files.map(file => ({ fileId: file.fileId, caption: file.caption?.trim() || null })) : undefined,
         replyToMessageId: payload.replyToMessageId,
         mentionUserIds: payload.mentionUserIds,
       })

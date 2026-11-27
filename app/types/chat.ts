@@ -21,8 +21,18 @@ export interface ChatAttachment {
   fileName: string
   contentType: string
   size: number
-  /** A short-lived signed link; null when file storage is off */
+  /** A short-lived signed link that opens the file; null when file storage is off */
   url: string | null
+  /** The same file as a download under its name */
+  downloadUrl: string | null
+  /** What the sender wrote about it */
+  caption: string | null
+}
+
+/** A file going out with a message: an upload's id, and what the sender wrote about it. */
+export interface ChatOutgoingFile {
+  fileId: string
+  caption?: string | null
 }
 
 /** Everyone who reacted to a message with one emoji. */
@@ -75,7 +85,7 @@ export interface ChatMessage {
 export interface PendingChatMessage extends ChatMessage {
   pending?: boolean
   failed?: boolean
-  attachmentIds?: string[]
+  files?: ChatOutgoingFile[]
   replyToMessageId?: number | null
   mentionUserIds?: string[]
 }

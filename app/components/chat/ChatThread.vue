@@ -240,7 +240,7 @@
                     @reply="startReply"
                     @jump="jumpTo"
                     @menu="openMenu"
-                    @open-image="openImage"
+                    @open-attachment="openAttachment"
                     @react="react"
                   />
                 </div>
@@ -336,7 +336,7 @@
     />
     <MessageActionsMenu :anchor="headerMenu" :items="headerMenuItems" :label="t('Conversation actions')" @close="headerMenu = null" />
 
-    <ChatImageViewer :images="viewer?.images ?? NO_IMAGES" :start-index="viewer?.index ?? 0" @close="viewer = null" />
+    <ChatImageViewer :items="viewer?.items ?? NO_IMAGES" :start-index="viewer?.index ?? 0" @close="viewer = null" />
     <PostToLessonDialog :message="postingToLesson" :course="conversation?.course ?? null" @close="postingToLesson = null" />
 
     <PromptModal
@@ -416,7 +416,7 @@ import PostToLessonDialog from '~/components/chat/PostToLessonDialog.vue'
 import MessageActionsMenu from '~/components/chat/MessageActionsMenu.vue'
 import TypingDots from '~/components/chat/TypingDots.vue'
 import { useModeration } from '~/composables/useModeration'
-import type { ChatAttachment, ChatConversation, ChatMenuAnchor, ChatMessageAction, ChatPerson, ChatRunPosition, PendingChatMessage } from '~/types/chat'
+import type { ChatAttachment, ChatConversation, ChatMenuAnchor, ChatMessageAction, ChatOutgoingFile, ChatPerson, ChatRunPosition, PendingChatMessage } from '~/types/chat'
 import ChatAvatar from '~/components/chat/ChatAvatar.vue'
 import GroupDetailsPanel from '~/components/chat/GroupDetailsPanel.vue'
 import MessageBubble from '~/components/chat/MessageBubble.vue'
@@ -819,7 +819,7 @@ const mentionContext = computed(() => {
   return { conversationId: value.id, type: value.type, courseSlug: value.course?.slug ?? null }
 })
 
-async function send(body: string, attachmentIds: string[], mentions: ChatPerson[] = []) {
+async function send(body: string, files: ChatOutgoingFile[], mentions: ChatPerson[] = []) {
   const replyTo = replyingTo.value
   replyingTo.value = null
   unreadAfterId.value = null
@@ -827,7 +827,7 @@ async function send(body: string, attachmentIds: string[], mentions: ChatPerson[
   pinnedToBottom.value = true
   scrollToBottom()
   try {
-    await chat.send(props.conversationId, body, attachmentIds, me(), replyTo, mentions)
+    await chat.send(props.conversationId, body, files, me(), replyTo, mentions)
   } catch (err) {
     toast.error(t('Message not sent'), getErrorMessage(err, t('Unable to send the message')))
   }
@@ -912,11 +912,14 @@ function toggleHeaderMenu(event: MouseEvent) {
 
 // ---- Image viewer ----
 
-const viewer = ref<{ images: ChatAttachment[], index: number } | null>(null)
+const viewer = ref<{ items: ChatAttachment[], index: number } | null>(null)
 
-function openImage(message: PendingChatMessage, index: number) {
-  const images = message.attachments.filter(file => file.url && file.contentType.startsWith('image/'))
-  if (images.length) viewer.value = { images, index }
+/** Opens the viewer on one of a message's pictures or PDFs, with the others a swipe away. */
+function openAttachment(message: PendingChatMessage, attachmentId: number) {
+  const items = message.attachments.filter(file => file.url
+    && (file.contentType.startsWith('image/') || file.contentType === 'application/pdf'))
+  const index = items.findIndex(file => file.id === attachmentId)
+  if (index >= 0) viewer.value = { items, index }
 }
 
 /** What the viewer may do with the message the menu is open on. */

@@ -9,11 +9,12 @@ import type {
   ChatMemberPage,
   ChatMessage,
   ChatMessagePage,
+  ChatOutgoingFile,
   ChatReportContext,
-  ChatSearchPage,
-  ChatSearchParams,
   ChatRestriction,
   ChatRole,
+  ChatSearchPage,
+  ChatSearchParams,
   ChatSettings,
   ChatSocketTicket,
   ChatUnreadCount,
@@ -50,7 +51,8 @@ export function useChatApi() {
     $fetch<ChatConversation>(`/api/me/chat/courses/${encodeURIComponent(slug)}/channel`)
   const messages = (id: number, options: { before?: number, after?: number, limit?: number } = {}) =>
     $fetch<ChatMessagePage>(`/api/me/chat/conversations/${id}/messages`, { query: q(options) })
-  const sendMessage = (id: number, body: { clientMessageId: string, body?: string | null, attachmentIds?: string[], replyToMessageId?: number | null, mentionUserIds?: string[] }) =>
+  /** `attachments` (files with captions) is used instead of `attachmentIds` when given. */
+  const sendMessage = (id: number, body: { clientMessageId: string, body?: string | null, attachmentIds?: string[], attachments?: ChatOutgoingFile[], replyToMessageId?: number | null, mentionUserIds?: string[] }) =>
     $fetch<ChatMessage>(`/api/me/chat/conversations/${id}/messages`, { method: 'POST', body })
   const markRead = (id: number, messageId: number) =>
     $fetch<number>(`/api/me/chat/conversations/${id}/read`, { method: 'PUT', body: { messageId } })

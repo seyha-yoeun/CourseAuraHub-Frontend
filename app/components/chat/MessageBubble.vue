@@ -104,7 +104,7 @@
                 class="group/img relative block cursor-zoom-in overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-inset"
                 :class="cellClass(index)"
                 :aria-label="t('Open image {name}', { name: file.fileName })"
-                @click.stop="$emit('open-image', message, index)"
+                @click.stop="$emit('open-attachment', message, file.id)"
               >
                 <img
                   :src="file.url ?? undefined"
@@ -117,25 +117,49 @@
                 <span v-if="index === 3 && images.length > 4" class="absolute inset-0 flex items-center justify-center bg-black/55 text-lg font-bold text-white">+{{ images.length - 4 }}</span>
               </button>
             </div>
+            <!-- What the sender wrote about the pictures -->
+            <div v-if="imageCaptions.length" class="mt-1.5 flex flex-col gap-0.5 text-[12.5px] leading-snug break-words opacity-90">
+              <p v-for="(caption, index) in imageCaptions" :key="index">{{ caption }}</p>
+            </div>
 
             <div v-if="otherFiles.length" class="flex flex-col gap-1.5" :class="(message.body || images.length) && 'mt-1.5'">
-              <a
+              <!-- A file: opens (PDFs in the viewer), with its own download button -->
+              <div
                 v-for="file in otherFiles"
                 :key="file.id"
-                :href="file.url ?? undefined"
-                target="_blank"
-                rel="noopener noreferrer"
-                draggable="false"
-                class="flex max-w-full min-w-52 items-center gap-2.5 rounded-xl px-2.5 py-2 not-italic no-underline transition-colors"
-                :class="message.mine ? 'bg-black/15 text-white hover:bg-black/25' : 'bg-white/6 text-slate-100 hover:bg-white/10 light:bg-slate-100 light:text-slate-800 light:hover:bg-slate-200/70'"
+                class="flex max-w-full min-w-52 items-center rounded-xl not-italic transition-colors"
+                :class="message.mine ? 'bg-black/15 text-white' : 'bg-white/6 text-slate-100 light:bg-slate-100 light:text-slate-800'"
               >
-                <span class="flex h-10 w-8.5 shrink-0 items-center justify-center rounded-md text-[9px] font-extrabold tracking-wide text-white" :class="extensionOf(file) === 'PDF' ? 'bg-rose-500' : 'bg-slate-500'">{{ extensionOf(file) }}</span>
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate text-[12.5px] font-semibold">{{ file.fileName }}</span>
-                  <span class="block text-[11px] opacity-65">{{ formatSize(file.size) }}</span>
-                </span>
-                <Download v-if="file.url" :size="15" class="shrink-0 opacity-70" />
-              </a>
+                <button
+                  type="button"
+                  class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors disabled:cursor-default"
+                  :class="message.mine ? 'hover:bg-black/10' : 'hover:bg-white/5 light:hover:bg-slate-200/60'"
+                  :disabled="!file.url"
+                  :aria-label="t('Open {name}', { name: file.fileName })"
+                  @click.stop="openFile(file)"
+                >
+                  <span class="flex h-10 w-8.5 shrink-0 items-center justify-center rounded-md text-[9px] font-extrabold tracking-wide text-white" :class="extensionOf(file) === 'PDF' ? 'bg-rose-500' : 'bg-slate-500'">{{ extensionOf(file) }}</span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-[12.5px] font-semibold">{{ file.fileName }}</span>
+                    <span class="block text-[11px] opacity-65">{{ formatSize(file.size) }}</span>
+                    <span v-if="file.caption" class="mt-0.5 block text-[12px] leading-snug break-words opacity-90">{{ file.caption }}</span>
+                  </span>
+                </button>
+                <a
+                  v-if="file.downloadUrl ?? file.url"
+                  :href="file.downloadUrl ?? file.url ?? undefined"
+                  :download="file.fileName"
+                  draggable="false"
+                  data-no-pull
+                  class="mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors"
+                  :class="message.mine ? 'hover:bg-black/20' : 'hover:bg-white/10 light:hover:bg-slate-200'"
+                  :title="t('Download')"
+                  :aria-label="t('Download {name}', { name: file.fileName })"
+                  @click.stop
+                >
+                  <Download :size="15" class="opacity-80" />
+                </a>
+              </div>
             </div>
           </template>
         </div>
@@ -314,7 +338,7 @@ const emit = defineEmits<{
   (e: 'retry' | 'discard' | 'reply', message: PendingChatMessage): void
   (e: 'jump', messageId: number): void
   (e: 'menu', message: PendingChatMessage, anchor: ChatMenuAnchor | null, mode?: 'full' | 'react'): void
-  (e: 'open-image', message: PendingChatMessage, index: number): void
+  (e: 'open-attachment', message: PendingChatMessage, attachmentId: number): void
   (e: 'react', message: PendingChatMessage, emoji: string): void
 }>()
 
@@ -400,7 +424,16 @@ const images = computed(() => gone.value ? [] : props.message.attachments.filter
 const shownImages = computed(() => images.value.slice(0, 4))
 const otherFiles = computed(() => gone.value ? [] : props.message.attachments.filter(file => !(file.url && isImage(file.contentType))))
 // Pictures alone fill the bubble edge to edge
-const mediaOnly = computed(() => !gone.value && !props.message.body && !props.message.replyTo && images.value.length > 0 && !otherFiles.value.length)
+const mediaOnly = computed(() => !gone.value && !props.message.body && !props.message.replyTo && images.value.length > 0
+  && !otherFiles.value.length && !imageCaptions.value.length)
+const imageCaptions = computed(() => images.value.flatMap(file => file.caption ? [file.caption] : []))
+
+/** A PDF opens in the viewer; any other file in a new tab. */
+function openFile(file: ChatAttachment) {
+  if (!file.url) return
+  if (file.contentType === 'application/pdf') emit('open-attachment', props.message, file.id)
+  else window.open(file.url, '_blank', 'noopener,noreferrer')
+}
 const bigEmoji = computed(() => !gone.value && !props.message.attachments.length && !props.message.replyTo ? bigEmojiCount(props.message.body) : 0)
 
 /** Bubbles in a run join up: the corners where they meet, on the sender's side, are tucked in. */
