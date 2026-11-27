@@ -33,8 +33,8 @@ function count(text: string, char: string) {
   return text.split(char).length - 1
 }
 
-const EMOJI_ONLY = /^[\p{Extended_Pictographic}\p{Emoji_Component}\p{Emoji_Modifier}‍️⃣]+$/u
-const EMOJI_GRAPHEME = /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u
+const EMOJI_ONLY = /^[\p{Extended_Pictographic}\p{Emoji_Component}\p{Emoji_Modifier}\u200D\uFE0F\u20E3]+$/u
+const EMOJI_GRAPHEME = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u
 const PICTOGRAPHIC = /\p{Extended_Pictographic}/gu
 
 /** How many emoji a message is made of when it is nothing but 1 to 3 emoji (shown big, without a bubble); 0 otherwise. */
