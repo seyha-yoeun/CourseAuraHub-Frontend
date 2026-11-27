@@ -65,6 +65,10 @@ export interface ChatMessage {
   editedAt: string | null
   /** People it @mentions (group and course chats); empty once deleted or hidden */
   mentions: ChatPerson[]
+  /** On a question: the reply marked as its answer, or null */
+  answerId: number | null
+  /** This reply is the marked answer to the message it quotes */
+  answer: boolean
 }
 
 /** A message on its way: shown at once, replaced when the server confirms it. */

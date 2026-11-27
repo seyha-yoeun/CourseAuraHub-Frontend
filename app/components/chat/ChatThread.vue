@@ -337,6 +337,7 @@
     <MessageActionsMenu :anchor="headerMenu" :items="headerMenuItems" :label="t('Conversation actions')" @close="headerMenu = null" />
 
     <ChatImageViewer :images="viewer?.images ?? NO_IMAGES" :start-index="viewer?.index ?? 0" @close="viewer = null" />
+    <PostToLessonDialog :message="postingToLesson" :course="conversation?.course ?? null" @close="postingToLesson = null" />
 
     <PromptModal
       :is-open="reporting !== null"
@@ -407,10 +408,11 @@
 
 <script setup lang="ts">
 import { useNow } from '@vueuse/core'
-import { Archive, ArrowDown, ArrowLeft, Ban, Bell, BellOff, Copy, Eye, EyeOff, Flag, List as ListIcon, Loader2, MessageCircleOff, MoreVertical, Pencil, Pin, PinOff, Search, Reply as ReplyIcon, Trash2, Undo2, Upload, Users } from 'lucide-vue-next'
+import { Archive, ArrowDown, ArrowLeft, Ban, Bell, BellOff, CircleCheck, CircleX, Copy, GraduationCap, Eye, EyeOff, Flag, List as ListIcon, Loader2, MessageCircleOff, MoreVertical, Pencil, Pin, PinOff, Search, Reply as ReplyIcon, Trash2, Undo2, Upload, Users } from 'lucide-vue-next'
 import ChatDialog from '~/components/chat/ChatDialog.vue'
 import ChatImageViewer from '~/components/chat/ChatImageViewer.vue'
 import ChatSearchPanel from '~/components/chat/ChatSearchPanel.vue'
+import PostToLessonDialog from '~/components/chat/PostToLessonDialog.vue'
 import MessageActionsMenu from '~/components/chat/MessageActionsMenu.vue'
 import TypingDots from '~/components/chat/TypingDots.vue'
 import { useModeration } from '~/composables/useModeration'
@@ -930,6 +932,15 @@ const menuItems = computed<ChatMessageAction[]>(() => {
       ? { key: 'unpin', label: t('Unpin'), icon: PinOff, run: () => setPinned(message.id, false) }
       : { key: 'pin', label: t('Pin'), icon: Pin, run: () => setPinned(message.id, true) })
   }
+  if (canMarkAnswer(message)) {
+    items.push(message.answer
+      ? { key: 'unmark-answer', label: t('Unmark answer'), icon: CircleX, run: () => setAnswer(message, false) }
+      : { key: 'mark-answer', label: t('Mark as answer'), icon: CircleCheck, run: () => setAnswer(message, true) })
+  }
+  if (live && message.mine && message.body && conversation.value?.course
+    && (conversation.value.type === 'course' || conversation.value.type === 'group')) {
+    items.push({ key: 'lesson-qa', label: t('Post to lesson Q&A'), icon: GraduationCap, run: () => { postingToLesson.value = message } })
+  }
   if (live && message.body) items.push({ key: 'copy', label: t('Copy text'), icon: Copy, run: () => copyText(message) })
   if (live && canModerate.value && !message.mine) items.push({ key: 'hide', label: t('Hide message'), icon: EyeOff, run: () => hideMessage(message) })
   if (live && !message.mine) items.push({ key: 'report', label: t('Report'), icon: Flag, run: () => { reporting.value = message } })
@@ -999,6 +1010,36 @@ function openLinkedMessage() {
 watch(() => route.query.message, (value) => {
   if (value && messagesLoaded.value) openLinkedMessage()
 })
+
+// ---- Answers (group and course chats) and posting to lesson Q&A ----
+
+const postingToLesson = ref<PendingChatMessage | null>(null)
+
+/** The person who asked, or the chat's staff/admins, may mark a reply as the answer to what it quotes. */
+function canMarkAnswer(message: PendingChatMessage) {
+  const value = conversation.value
+  if (!value || (value.type !== 'group' && value.type !== 'course') || !value.canSend) return false
+  if (message.kind !== 'text' || message.id <= 0 || message.deleted || message.hidden) return false
+  if (!message.replyTo || message.replyTo.unavailable) return false
+  return message.replyTo.sender?.id === auth.user?.userId || canModerate.value
+}
+
+async function setAnswer(message: PendingChatMessage, marked: boolean) {
+  try {
+    const saved = marked ? await api.markAnswer(message.id) : await api.unmarkAnswer(message.id)
+    chat.upsertMessage(saved)
+    // The question and a replaced answer change too; live updates follow, this shows it at once
+    const question = items.value.find(item => item.id === message.replyTo?.id)
+    if (question) {
+      const previous = question.answerId ? items.value.find(item => item.id === question.answerId) : null
+      if (previous && previous.id !== saved.id) chat.upsertMessage({ ...previous, answer: false })
+      chat.upsertMessage({ ...question, answerId: marked ? saved.id : null })
+    }
+    toast.success(marked ? t('Marked as the answer') : t('Answer unmarked'))
+  } catch (err) {
+    toast.error(t('Not saved'), getErrorMessage(err, t('Unable to update the answer')))
+  }
+}
 
 // ---- Pinned messages ----
 

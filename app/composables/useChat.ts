@@ -382,6 +382,8 @@ export function useChat() {
       reactions: [],
       editedAt: null,
       mentions,
+      answerId: null,
+      answer: false,
       // Shown straight away from what's on screen; the server's copy replaces it
       replyTo: replyTo
         ? { id: replyTo.id, sender: replyTo.sender, preview: previewOf(replyTo), unavailable: replyTo.deleted || replyTo.hidden }

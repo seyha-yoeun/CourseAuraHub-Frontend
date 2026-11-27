@@ -39,6 +39,14 @@
     </div>
 
     <div class="flex max-w-[78%] min-w-0 flex-col" :class="message.mine ? 'items-end' : 'items-start'" :style="pullStyle">
+      <!-- The marked answer to the message it quotes -->
+      <span
+        v-if="message.answer && !gone"
+        class="mb-1 inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-bold text-emerald-300 light:bg-emerald-50 light:text-emerald-700"
+        :class="message.mine ? 'mr-2' : 'ml-2'"
+      >
+        <CircleCheck :size="11" /> {{ t('Answer') }}
+      </span>
       <span v-if="!message.mine && showSender" class="mb-1 ml-3 flex items-center gap-1.5 text-[11px] font-semibold text-white/55 light:text-slate-500">
         {{ message.sender?.name ?? t('Deleted user') }}
         <span v-if="message.sender?.staff" class="rounded bg-brand-500/15 px-1 text-[10px] text-brand-300 light:bg-brand-50 light:text-brand-700">{{ t('Staff') }}</span>
@@ -193,6 +201,18 @@
         </button>
       </div>
 
+      <!-- A question someone answered: jump to the answer -->
+      <button
+        v-if="message.answerId && !gone"
+        type="button"
+        data-no-pull
+        class="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20 light:border-emerald-200 light:bg-emerald-50 light:text-emerald-700"
+        :aria-label="t('Answered: go to the answer')"
+        @click="$emit('jump', message.answerId)"
+      >
+        <CircleCheck :size="12" /> {{ t('Answered') }}
+      </button>
+
       <!-- Pinned and edited: quiet marks under the bubble -->
       <p v-if="(pinned || message.editedAt) && !gone" class="mt-0.5 flex items-center gap-1 px-2 text-[10.5px] text-white/35 light:text-slate-400">
         <template v-if="pinned">
@@ -234,7 +254,7 @@
 </template>
 
 <script setup lang="ts">
-import { Check, Clock, Download, Info, MoreHorizontal, Pin, Reply, SmilePlus } from 'lucide-vue-next'
+import { Check, CircleCheck, Clock, Download, Info, MoreHorizontal, Pin, Reply, SmilePlus } from 'lucide-vue-next'
 import type { ChatAttachment, ChatMenuAnchor, ChatPerson, ChatReaction, ChatRunPosition, PendingChatMessage } from '~/types/chat'
 import ChatAvatar from '~/components/chat/ChatAvatar.vue'
 import { useAuthStore } from '~/composables/useAuth'

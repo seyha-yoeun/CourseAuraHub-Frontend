@@ -71,6 +71,9 @@ export function useChatApi() {
   /** Pins a message at the top of its conversation; returns the conversation with its pins. */
   const pinMessage = (messageId: number) => $fetch<ChatConversation>(`/api/me/chat/messages/${messageId}/pin`, { method: 'PUT' })
   const unpinMessage = (messageId: number) => $fetch<ChatConversation>(`/api/me/chat/messages/${messageId}/pin`, { method: 'DELETE' })
+  /** Marks a reply as the answer to the message it quotes (group and course chats); returns the reply. */
+  const markAnswer = (messageId: number) => $fetch<ChatMessage>(`/api/me/chat/messages/${messageId}/answer`, { method: 'PUT' })
+  const unmarkAnswer = (messageId: number) => $fetch<ChatMessage>(`/api/me/chat/messages/${messageId}/answer`, { method: 'DELETE' })
   const unreact = (messageId: number) => $fetch<ChatMessage>(`/api/me/chat/messages/${messageId}/reaction`, { method: 'DELETE' })
 
   // ---- People ----
@@ -116,7 +119,7 @@ export function useChatApi() {
 
   return {
     socketTicket, conversations, unreadCount, conversation, updateConversation, openDirect, openSupport, courseChannel,
-    messages, sendMessage, markRead, searchMessages, editMessage, deleteMessage, deleteForMe, hideMessage, react, unreact, pinMessage, unpinMessage,
+    messages, sendMessage, markRead, searchMessages, editMessage, deleteMessage, deleteForMe, hideMessage, react, unreact, pinMessage, unpinMessage, markAnswer, unmarkAnswer,
     courseMembers, settings, saveSettings, blocks, block, unblock,
     courseGroups, createGroup, updateGroup, archiveGroup, groupMembers, invite, revokeInvite, removeMember, changeRole,
     transfer, leave, invites, acceptInvite, declineInvite,
