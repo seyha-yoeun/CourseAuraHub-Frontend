@@ -177,6 +177,35 @@
       </NuxtLink>
       </template>
 
+      <!-- Searching also looks inside messages, across every conversation -->
+      <section v-if="searchingMessages" class="mt-2" :aria-label="t('Messages')">
+        <p :class="sectionLabel">
+          <MessageSquareText :size="11" /> {{ t('Messages') }}
+          <Loader2 v-if="messageSearchBusy" :size="11" class="animate-spin" />
+        </p>
+        <p v-if="messageSearchError" class="px-2.5 py-2 text-xs text-white/45 light:text-slate-500">{{ messageSearchError }}</p>
+        <p v-else-if="!messageSearchBusy && !messageHits.length" class="px-2.5 py-2 text-xs text-white/45 light:text-slate-500">{{ t('No messages match.') }}</p>
+        <NuxtLink
+          v-for="hit in messageHits"
+          :key="hit.message.id"
+          :to="{ path: `/chat/${hit.conversation.id}`, query: { message: String(hit.message.id) } }"
+          class="flex items-start gap-3 rounded-xl px-2.5 py-2 no-underline transition-colors hover:bg-white/5 light:hover:bg-slate-100"
+        >
+          <ChatAvatar :person="hit.conversation.type === 'direct' ? hit.conversation.peer : hit.message.sender" :type="hit.conversation.type === 'direct' ? 'direct' : hit.conversation.type" size="sm" />
+          <span class="min-w-0 flex-1">
+            <span class="flex items-center gap-1.5">
+              <span class="truncate text-[12.5px] font-semibold text-slate-100 light:text-slate-900">{{ hit.conversation.type === 'support' ? t('Support') : hit.conversation.title }}</span>
+              <span class="ml-auto shrink-0 text-[10.5px] text-white/40 light:text-slate-400">{{ formatTimeAgo(hit.message.createdAt) }}</span>
+            </span>
+            <span class="line-clamp-2 text-xs text-white/55 light:text-slate-600">
+              <span v-if="hit.message.mine" class="font-semibold">{{ t('You') }}: </span>
+              <span v-else-if="hit.conversation.type !== 'direct' && hit.message.sender" class="font-semibold">{{ hit.message.sender.name }}: </span>
+              <template v-for="(part, index) in matchSnippet(hit.message.body ?? '', search)" :key="index"><mark v-if="part.match" class="rounded bg-brand-500/30 px-0.5 text-inherit light:bg-brand-100">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template>
+            </span>
+          </span>
+        </NuxtLink>
+      </section>
+
       <!-- The next page loads before the reader reaches the end of the list -->
       <div v-if="chat.nextCursor.value && !search" ref="moreSentinel" class="flex justify-center py-3" aria-hidden="true">
         <Loader2 :size="15" class="animate-spin text-white/35 light:text-slate-400" />
@@ -188,8 +217,8 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { BellOff, CheckCheck, Eye, EyeOff, Loader2, MailPlus, MessagesSquare, Pin, Search, SearchX, Settings, SquarePen } from 'lucide-vue-next'
-import type { ChatConversation } from '~/types/chat'
+import { BellOff, CheckCheck, Eye, EyeOff, Loader2, MailPlus, MessageSquareText, MessagesSquare, Pin, Search, SearchX, Settings, SquarePen } from 'lucide-vue-next'
+import type { ChatConversation, ChatSearchHit } from '~/types/chat'
 import { useAppToast } from '~/composables/useAppToast'
 import { useChatApi } from '~/composables/useChatApi'
 import { getErrorMessage } from '~/utils/apiError'
@@ -198,6 +227,7 @@ import TypingDots from '~/components/chat/TypingDots.vue'
 import { useAuthStore } from '~/composables/useAuth'
 import { useChat } from '~/composables/useChat'
 import { useChatDrafts } from '~/composables/useChatDrafts'
+import { matchSnippet } from '~/utils/chatText'
 import { formatTimeAgo } from '~/utils/dateTime'
 import { inputClass, neutralAction } from '~/utils/ui'
 
@@ -313,6 +343,48 @@ async function unhide(item: ChatConversation) {
 
 watch(filter, (value) => {
   if (value === 'hidden') loadHidden()
+})
+
+// ---- Searching inside messages (2+ characters, after a short pause) ----
+
+const messageHits = ref<ChatSearchHit[]>([])
+const messageSearchBusy = ref(false)
+const messageSearchError = ref<string | null>(null)
+const searchingMessages = computed(() => search.value.trim().length >= 2 && filter.value !== 'hidden')
+let messageSearchTimer: ReturnType<typeof setTimeout> | null = null
+let messageSearchId = 0
+
+watch(searchingMessages, (active) => {
+  if (!active) messageHits.value = []
+})
+
+watch(search, (value) => {
+  if (messageSearchTimer) clearTimeout(messageSearchTimer)
+  const term = value.trim()
+  if (term.length < 2) {
+    messageSearchBusy.value = false
+    return
+  }
+  messageSearchBusy.value = true
+  messageSearchTimer = setTimeout(async () => {
+    const current = ++messageSearchId
+    try {
+      const page = await api.searchMessages({ q: term, limit: 20 })
+      if (current !== messageSearchId) return
+      messageHits.value = page.items
+      messageSearchError.value = null
+    } catch (err) {
+      if (current !== messageSearchId) return
+      messageHits.value = []
+      messageSearchError.value = getErrorMessage(err, t('Unable to search messages'))
+    } finally {
+      if (current === messageSearchId) messageSearchBusy.value = false
+    }
+  }, 350)
+})
+
+onBeforeUnmount(() => {
+  if (messageSearchTimer) clearTimeout(messageSearchTimer)
 })
 
 const emptyState = computed(() => {

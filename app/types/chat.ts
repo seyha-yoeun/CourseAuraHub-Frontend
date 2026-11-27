@@ -73,6 +73,42 @@ export interface PendingChatMessage extends ChatMessage {
   replyToMessageId?: number | null
 }
 
+/** A conversation a search hit is in, named for me */
+export interface ChatConversationRef {
+  id: number
+  type: ConversationType
+  title: string
+  course: ChatCourseRef | null
+  /** The other person, in direct conversations */
+  peer: ChatPerson | null
+}
+
+export interface ChatSearchHit {
+  message: ChatMessage
+  conversation: ChatConversationRef
+}
+
+export interface ChatSearchPage {
+  items: ChatSearchHit[]
+  /** Pass as `before` for older hits; null when there are none */
+  nextCursor: string | null
+}
+
+export type ChatSearchHas = 'file' | 'image' | 'link'
+
+export interface ChatSearchParams {
+  /** 2+ characters; may be left out when `has` is set */
+  q?: string
+  conversationId?: number
+  senderId?: string
+  has?: ChatSearchHas
+  /** ISO times: sent at or after `from`, before `to` */
+  from?: string
+  to?: string
+  before?: string | null
+  limit?: number
+}
+
 export interface ChatMessagePage {
   items: ChatMessage[]
   hasMore: boolean

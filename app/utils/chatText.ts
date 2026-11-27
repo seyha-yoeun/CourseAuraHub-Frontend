@@ -29,6 +29,42 @@ export function tokenize(body: string): ChatTextToken[] {
   return tokens
 }
 
+export interface ChatSnippetPart {
+  text: string
+  match: boolean
+}
+
+/**
+ * A short piece of the text around the first match of `term`, split into matched and plain parts for highlighting
+ * (case-insensitive; rendered as text, never as HTML).
+ */
+export function matchSnippet(body: string, term: string, radius = 48): ChatSnippetPart[] {
+  const flat = body.replace(/\s+/g, ' ').trim()
+  const needle = term.trim().toLowerCase()
+  if (!needle) return [{ text: flat.slice(0, radius * 2), match: false }]
+  const lower = flat.toLowerCase()
+  const first = lower.indexOf(needle)
+  const start = first > radius ? first - radius : 0
+  const end = Math.min(flat.length, Math.max(first, 0) + needle.length + radius * 2)
+  const piece = flat.slice(start, end)
+  const parts: ChatSnippetPart[] = []
+  const pieceLower = piece.toLowerCase()
+  let at = 0
+  while (at < piece.length) {
+    const found = pieceLower.indexOf(needle, at)
+    if (found < 0) {
+      parts.push({ text: piece.slice(at), match: false })
+      break
+    }
+    if (found > at) parts.push({ text: piece.slice(at, found), match: false })
+    parts.push({ text: piece.slice(found, found + needle.length), match: true })
+    at = found + needle.length
+  }
+  if (start > 0) parts.unshift({ text: '…', match: false })
+  if (end < flat.length) parts.push({ text: '…', match: false })
+  return parts
+}
+
 function count(text: string, char: string) {
   return text.split(char).length - 1
 }

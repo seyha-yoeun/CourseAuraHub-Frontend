@@ -10,6 +10,8 @@ import type {
   ChatMessage,
   ChatMessagePage,
   ChatReportContext,
+  ChatSearchPage,
+  ChatSearchParams,
   ChatRestriction,
   ChatRole,
   ChatSettings,
@@ -52,6 +54,9 @@ export function useChatApi() {
     $fetch<ChatMessage>(`/api/me/chat/conversations/${id}/messages`, { method: 'POST', body })
   const markRead = (id: number, messageId: number) =>
     $fetch<number>(`/api/me/chat/conversations/${id}/read`, { method: 'PUT', body: { messageId } })
+  /** Messages containing the text in my conversations, newest first; filters narrow it down. */
+  const searchMessages = (params: ChatSearchParams) =>
+    $fetch<ChatSearchPage>(`/api/me/chat/search`, { query: q({ ...params }) })
   /** Changes the text of my own message, within the edit window. */
   const editMessage = (messageId: number, body: string | null) =>
     $fetch<ChatMessage>(`/api/me/chat/messages/${messageId}`, { method: 'PATCH', body: { body } })
@@ -110,7 +115,7 @@ export function useChatApi() {
 
   return {
     socketTicket, conversations, unreadCount, conversation, updateConversation, openDirect, openSupport, courseChannel,
-    messages, sendMessage, markRead, editMessage, deleteMessage, deleteForMe, hideMessage, react, unreact, pinMessage, unpinMessage,
+    messages, sendMessage, markRead, searchMessages, editMessage, deleteMessage, deleteForMe, hideMessage, react, unreact, pinMessage, unpinMessage,
     courseMembers, settings, saveSettings, blocks, block, unblock,
     courseGroups, createGroup, updateGroup, archiveGroup, groupMembers, invite, revokeInvite, removeMember, changeRole,
     transfer, leave, invites, acceptInvite, declineInvite,

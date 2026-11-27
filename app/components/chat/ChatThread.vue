@@ -46,6 +46,16 @@
         <div class="flex items-center gap-1">
           <slot name="actions" :conversation="conversation" />
           <button
+            type="button"
+            :class="[iconButton, searchOpen && 'bg-white/8 text-white light:bg-slate-100 light:text-slate-900']"
+            :title="t('Search in this conversation')"
+            :aria-label="t('Search in this conversation')"
+            :aria-expanded="searchOpen"
+            @click="searchOpen = !searchOpen"
+          >
+            <Search :size="17" />
+          </button>
+          <button
             v-if="conversation.type === 'group'"
             type="button"
             :class="iconButton"
@@ -282,6 +292,8 @@
             <ArrowDown :size="14" />
           </button>
         </Transition>
+
+        <ChatSearchPanel :is-open="searchOpen" :conversation="conversation" @close="searchOpen = false" @jump="jumpFromSearch" />
       </div>
 
       <p class="sr-only" aria-live="polite">{{ typingText }}</p>
@@ -394,9 +406,10 @@
 
 <script setup lang="ts">
 import { useNow } from '@vueuse/core'
-import { Archive, ArrowDown, ArrowLeft, Ban, Bell, BellOff, Copy, Eye, EyeOff, Flag, List as ListIcon, Loader2, MessageCircleOff, MoreVertical, Pencil, Pin, PinOff, Reply as ReplyIcon, Trash2, Undo2, Upload, Users } from 'lucide-vue-next'
+import { Archive, ArrowDown, ArrowLeft, Ban, Bell, BellOff, Copy, Eye, EyeOff, Flag, List as ListIcon, Loader2, MessageCircleOff, MoreVertical, Pencil, Pin, PinOff, Search, Reply as ReplyIcon, Trash2, Undo2, Upload, Users } from 'lucide-vue-next'
 import ChatDialog from '~/components/chat/ChatDialog.vue'
 import ChatImageViewer from '~/components/chat/ChatImageViewer.vue'
+import ChatSearchPanel from '~/components/chat/ChatSearchPanel.vue'
 import MessageActionsMenu from '~/components/chat/MessageActionsMenu.vue'
 import TypingDots from '~/components/chat/TypingDots.vue'
 import { useModeration } from '~/composables/useModeration'
@@ -646,6 +659,7 @@ async function load() {
     await nextTick()
     positionOnOpen()
     observeEdges()
+    openLinkedMessage()
   } catch {
     loadFailed.value = true
   }
@@ -952,6 +966,32 @@ function startReply(message: PendingChatMessage) {
   nextTick(() => composer.value?.focus())
 }
 
+// ---- Searching, and links to one message (/chat/{id}?message={messageId}, from search results) ----
+
+const route = useRoute()
+const router = useRouter()
+const searchOpen = ref(false)
+
+function jumpFromSearch(messageId: number) {
+  jumpTo(messageId)
+  // On a phone the panel covers the thread
+  if (import.meta.client && window.innerWidth < 640) searchOpen.value = false
+}
+
+/** Jumps to the message a link names, once; the query is dropped so a reload doesn't jump again. */
+function openLinkedMessage() {
+  const messageId = Number(route.query.message)
+  if (!Number.isInteger(messageId) || messageId <= 0) return
+  const { message: _message, ...rest } = route.query
+  router.replace({ query: rest })
+  jumpTo(messageId)
+}
+
+// Already in this conversation: a new search result only changes the query
+watch(() => route.query.message, (value) => {
+  if (value && messagesLoaded.value) openLinkedMessage()
+})
+
 // ---- Pinned messages ----
 
 const pins = computed(() => conversation.value?.pins ?? [])
@@ -1247,6 +1287,7 @@ watch(() => conversation.value?.lastMessage?.id, (next, previous) => {
 })
 
 watch(() => props.conversationId, () => {
+  searchOpen.value = false
   replyingTo.value = null
   editing.value = null
   load()
