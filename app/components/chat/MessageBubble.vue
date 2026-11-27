@@ -92,6 +92,8 @@
                 <p v-else class="break-words whitespace-pre-line [overflow-wrap:anywhere]"><template v-for="(token, index) in block.tokens" :key="index"><a v-if="token.href" :href="token.href" target="_blank" rel="noopener noreferrer nofollow" draggable="false" class="underline decoration-1 underline-offset-2" :class="[styleOf(token), message.mine ? 'decoration-white/60 hover:decoration-white' : 'text-brand-300 decoration-brand-300/50 hover:decoration-brand-300 light:text-brand-700 light:decoration-brand-700/40']">{{ token.value }}</a><code v-else-if="token.code" class="rounded-md px-1 py-px font-mono text-[0.9em]" :class="message.mine ? 'bg-black/25' : 'bg-white/10 text-rose-200 light:bg-slate-100 light:text-rose-700'">{{ token.value }}</code><span v-else-if="token.bold || token.italic || token.strike" :class="styleOf(token)">{{ token.value }}</span><template v-else><template v-for="(part, partIndex) in mentionParts(token.value)" :key="partIndex"><span v-if="part.mention" :class="mentionClass(part.mention)">{{ part.text }}</span><template v-else>{{ part.text }}</template></template></template></template></p>
               </template>
             </div>
+            <!-- A course, lesson or learning path of this app, as a card -->
+            <ChatLinkCard v-if="appLink" :link="appLink" :dark="message.mine" />
 
             <!-- Pictures: one on its own, several in a grid; they open in the viewer -->
             <div v-if="images.length" :class="[mediaOnly ? '' : 'mt-1.5 overflow-hidden rounded-xl', gridClass]">
@@ -259,6 +261,8 @@ import type { ChatAttachment, ChatMenuAnchor, ChatPerson, ChatReaction, ChatRunP
 import ChatAvatar from '~/components/chat/ChatAvatar.vue'
 import { useAuthStore } from '~/composables/useAuth'
 import ChatCodeBlock from '~/components/chat/ChatCodeBlock.vue'
+import ChatLinkCard from '~/components/chat/ChatLinkCard.vue'
+import { appOrigins, parseAppLink } from '~/utils/chatLinks'
 import { bigEmojiCount, formatMessage, type ChatInlineToken } from '~/utils/chatText'
 
 // Pulling a message this far toward the middle replies; it stretches at most PULL_MAX.
@@ -341,6 +345,21 @@ function reactionLabel(reaction: ChatReaction) {
 }
 
 const blocks = computed(() => props.message.body ? formatMessage(props.message.body) : [])
+
+// The first link to one of this app's course, lesson or learning-path pages
+const config = useRuntimeConfig()
+const appLink = computed(() => {
+  if (gone.value) return null
+  const origins = appOrigins(config.public.siteUrl as string | undefined)
+  for (const block of blocks.value) {
+    if (block.kind !== 'text') continue
+    for (const token of block.tokens) {
+      const link = token.href ? parseAppLink(token.href, origins) : null
+      if (link) return link
+    }
+  }
+  return null
+})
 
 // ---- @mentions: "@Name" of the people the message mentions stands out, more so when it's me ----
 

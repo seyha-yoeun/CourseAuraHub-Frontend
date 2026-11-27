@@ -20,7 +20,9 @@ export function tokenize(body: string): ChatTextToken[] {
       if (url.endsWith(')') && count(url, '(') >= count(url, ')')) break
       url = url.slice(0, -1)
     }
-    if (!url.includes('.') || url.length < 5) continue
+    // http(s) links need a host (localhost counts); www. ones need a dot after the www
+    const valid = url.toLowerCase().startsWith('www.') ? url.slice(4).includes('.') : /^https?:\/\/[^/?#\s]+/i.test(url)
+    if (!valid || url.length < 5) continue
     if (start > last) tokens.push({ kind: 'text', value: body.slice(last, start) })
     tokens.push({ kind: 'link', value: url, href: url.toLowerCase().startsWith('www.') ? `https://${url}` : url })
     last = start + url.length

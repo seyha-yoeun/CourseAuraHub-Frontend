@@ -18,7 +18,7 @@
         <span class="truncate">{{ course.title }}</span>
       </NuxtLink>
       <div v-if="curriculum.enrolled" class="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
-        <CourseChatButtons :slug="slug" />
+        <CourseChatButtons :slug="slug" :lesson-id="activeLesson?.id ?? null" />
         <div v-if="curriculum.progress" class="w-full sm:w-64">
           <ProgressBar :value="curriculum.progress.progressPercent" />
         </div>
