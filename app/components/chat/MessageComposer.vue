@@ -146,6 +146,31 @@
             <ChatEmojiPicker v-if="pickerOpen" class="absolute bottom-full left-0 z-30 mb-2 origin-bottom-left" @pick="insertEmoji" @close="closePicker" />
           </Transition>
 
+          <!-- @mention suggestions: arrows move, Enter or Tab picks, Esc closes -->
+          <ul
+            v-if="mentionOpen"
+            :id="mentionListId"
+            role="listbox"
+            :aria-label="t('Mention someone')"
+            class="absolute bottom-full left-0 z-30 mb-2 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-white/10 bg-zinc-900/98 p-1 shadow-[0_18px_40px_-8px_rgba(0,0,0,0.7)] backdrop-blur-xl light:border-slate-200 light:bg-white light:shadow-[0_18px_40px_-8px_rgba(15,23,42,0.2)]"
+          >
+            <li
+              v-for="(person, index) in suggestions"
+              :id="`${mentionListId}-${index}`"
+              :key="person.id ?? person.name"
+              role="option"
+              :aria-selected="index === activeSuggestion"
+              class="flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-[13px]"
+              :class="index === activeSuggestion ? 'bg-brand-500/20 text-white light:bg-brand-50 light:text-slate-900' : 'text-slate-200 hover:bg-white/6 light:text-slate-700 light:hover:bg-slate-100'"
+              @mousedown.prevent="pickMention(person)"
+              @mouseenter="activeSuggestion = index"
+            >
+              <ChatAvatar :person="person" size="sm" />
+              <span class="min-w-0 flex-1 truncate font-medium">{{ person.name }}</span>
+              <span v-if="person.staff" class="rounded bg-brand-500/15 px-1 text-[10px] font-semibold text-brand-300 light:bg-brand-50 light:text-brand-700">{{ t('Staff') }}</span>
+            </li>
+          </ul>
+
           <textarea
             ref="textarea"
             v-model="text"
@@ -154,9 +179,11 @@
             :placeholder="t('Write a message…')"
             :aria-label="t('Message')"
             class="max-h-40 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-2 text-[13.5px] leading-snug text-slate-100 outline-none placeholder:text-white/30 light:text-slate-900 light:placeholder:text-slate-400"
-            @keydown.enter.exact.prevent="submit"
-            @keydown.esc="onEscape"
-            @keydown.up="onArrowUp"
+            :aria-controls="mentionOpen ? mentionListId : undefined"
+            :aria-activedescendant="mentionOpen ? `${mentionListId}-${activeSuggestion}` : undefined"
+            @keydown="onKeydown"
+            @keyup="onCaretMove"
+            @click="onCaretMove"
             @input="onInput"
             @paste="onPaste"
           />
@@ -189,7 +216,7 @@
             class="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-[26px] leading-none transition-transform duration-150 hover:scale-115 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60 active:scale-90 motion-reduce:transition-none"
             :title="t('Send a thumbs up')"
             :aria-label="t('Send a thumbs up')"
-            @click="$emit('send', '👍', [])"
+            @click="$emit('send', '👍', [], [])"
           >
             👍
           </button>
@@ -202,7 +229,10 @@
 
 <script setup lang="ts">
 import { Bold, Check, Code, FileText, Italic, Lock, Paperclip, Pencil, Reply, SendHorizontal, Smile, SquareCode, Strikethrough, Type as TypeIcon, X } from 'lucide-vue-next'
-import type { PendingChatMessage } from '~/types/chat'
+import type { ChatPerson, PendingChatMessage } from '~/types/chat'
+import ChatAvatar from '~/components/chat/ChatAvatar.vue'
+import { useAuthStore } from '~/composables/useAuth'
+import { useChatApi } from '~/composables/useChatApi'
 import ChatEmojiPicker from '~/components/chat/ChatEmojiPicker.vue'
 import { useAppToast } from '~/composables/useAppToast'
 import { useChatDrafts } from '~/composables/useChatDrafts'
@@ -226,11 +256,13 @@ const props = defineProps<{
   replyTo?: PendingChatMessage | null
   // My message being edited: the box holds its text, and Enter saves instead of sending
   editing?: PendingChatMessage | null
+  // Where @mentions come from: a group's members or a course's people; null where nobody can be mentioned
+  mentionContext?: { conversationId: number, type: 'group' | 'course', courseSlug: string | null } | null
 }>()
 
 const emit = defineEmits<{
-  (e: 'send', body: string, attachmentIds: string[]): void
-  (e: 'save-edit', body: string): void
+  (e: 'send', body: string, attachmentIds: string[], mentions: ChatPerson[]): void
+  (e: 'save-edit', body: string, mentions: ChatPerson[]): void
   // ↑ in an empty box: edit my last message
   (e: 'typing' | 'cancel-reply' | 'cancel-edit' | 'edit-last'): void
 }>()
@@ -267,6 +299,8 @@ const canSend = computed(() => {
 let textBeforeEdit = ''
 watch(() => props.editing, (message, previous) => {
   if (message && !previous) textBeforeEdit = text.value
+  // An edit starts from the people the message already mentions
+  if (message) picked.value = [...(message.mentions ?? [])]
   if (message) {
     text.value = message.body ?? ''
   } else if (previous) {
@@ -282,7 +316,131 @@ watch(() => props.editing, (message, previous) => {
 
 function onInput() {
   resize()
+  updateMention()
   if (text.value.trim() && !props.editing) emit('typing')
+}
+
+/** Enter sends (Shift+Enter is a new line); with @ suggestions open, the keys drive the list first. */
+function onKeydown(event: KeyboardEvent) {
+  if (mentionOpen.value) {
+    const count = suggestions.value.length
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      activeSuggestion.value = (activeSuggestion.value + (event.key === 'ArrowDown' ? 1 : -1) + count) % count
+      return
+    }
+    if (event.key === 'Enter' || event.key === 'Tab') {
+      event.preventDefault()
+      pickMention(suggestions.value[activeSuggestion.value]!)
+      return
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      mentionQuery.value = null
+      return
+    }
+  }
+  if (event.key === 'Escape') onEscape()
+  else if (event.key === 'ArrowUp') onArrowUp(event)
+  // Not while an input method (Khmer, for one) is still composing a character
+  else if (event.key === 'Enter' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && !event.isComposing) {
+    event.preventDefault()
+    submit()
+  }
+}
+
+function onCaretMove(event?: Event) {
+  if (event instanceof KeyboardEvent && ['ArrowUp', 'ArrowDown', 'Enter', 'Tab', 'Escape'].includes(event.key)) return
+  updateMention()
+}
+
+// ---- @mentions: typing @ in a group or course chat suggests people; picking one inserts "@Name " ----
+
+const api = useChatApi()
+const auth = useAuthStore()
+const mentionListId = `chat-mentions-${useId()}`
+const mentionQuery = ref<string | null>(null)
+const suggestions = ref<ChatPerson[]>([])
+const activeSuggestion = ref(0)
+// People picked from the list, kept while their "@Name" is still in the text
+const picked = ref<ChatPerson[]>([])
+let mentionStart = 0
+let membersCache: { conversationId: number, people: ChatPerson[] } | null = null
+let suggestTimer: ReturnType<typeof setTimeout> | null = null
+let suggestId = 0
+
+const mentionOpen = computed(() => mentionQuery.value !== null && suggestions.value.length > 0)
+
+/** Looks back from the caret for "@something" that starts a word. */
+function updateMention() {
+  const element = textarea.value
+  if (!props.mentionContext || !element) {
+    mentionQuery.value = null
+    return
+  }
+  const caret = element.selectionStart ?? text.value.length
+  const match = text.value.slice(0, caret).match(/(?:^|\s)@([^\s@]{0,30})$/u)
+  if (!match) {
+    mentionQuery.value = null
+    return
+  }
+  mentionStart = caret - match[1]!.length - 1
+  mentionQuery.value = match[1]!
+}
+
+watch(mentionQuery, (query) => {
+  if (suggestTimer) clearTimeout(suggestTimer)
+  if (query === null) {
+    suggestions.value = []
+    return
+  }
+  suggestTimer = setTimeout(() => loadSuggestions(query), 150)
+})
+
+async function loadSuggestions(query: string) {
+  const context = props.mentionContext
+  if (!context) return
+  const current = ++suggestId
+  const me = auth.user?.userId
+  const needle = query.toLowerCase()
+  try {
+    let people: ChatPerson[]
+    if (context.type === 'group') {
+      if (membersCache?.conversationId !== context.conversationId) {
+        const members = await api.groupMembers(context.conversationId)
+        membersCache = { conversationId: context.conversationId, people: members.map(member => member.user) }
+      }
+      people = membersCache.people.filter(person => person.name.toLowerCase().includes(needle))
+    } else {
+      people = context.courseSlug ? (await api.courseMembers(context.courseSlug, query || undefined, null, 8)).items : []
+    }
+    if (current !== suggestId) return
+    suggestions.value = people.filter(person => person.id && person.id !== me).slice(0, 6)
+    activeSuggestion.value = 0
+  } catch {
+    if (current === suggestId) suggestions.value = []
+  }
+}
+
+function pickMention(person: ChatPerson) {
+  const element = textarea.value
+  const caret = element?.selectionStart ?? text.value.length
+  const insert = `@${person.name} `
+  text.value = text.value.slice(0, mentionStart) + insert + text.value.slice(caret)
+  picked.value = [...picked.value.filter(item => item.id !== person.id), person]
+  mentionQuery.value = null
+  nextTick(() => {
+    if (!element) return
+    const at = mentionStart + insert.length
+    element.focus()
+    element.setSelectionRange(at, at)
+    resize()
+  })
+}
+
+/** Picked people whose "@Name" is still in the text: the ones the message mentions. */
+function currentMentions() {
+  return picked.value.filter(person => text.value.includes(`@${person.name}`))
 }
 
 function resize() {
@@ -453,10 +611,12 @@ onMounted(() => {
 function submit() {
   if (!canSend.value) return
   if (props.editing) {
-    emit('save-edit', text.value)
+    emit('save-edit', text.value, currentMentions())
     return
   }
-  emit('send', text.value, files.value.flatMap(file => file.id ? [file.id] : []))
+  emit('send', text.value, files.value.flatMap(file => file.id ? [file.id] : []), currentMentions())
+  picked.value = []
+  mentionQuery.value = null
   if (draftTimer) clearTimeout(draftTimer)
   draftTimer = null
   if (props.conversationId) drafts.clear(props.conversationId)
@@ -469,6 +629,7 @@ function submit() {
 
 onBeforeUnmount(() => {
   files.value.forEach(release)
+  if (suggestTimer) clearTimeout(suggestTimer)
   // Leaving mid-sentence keeps what was typed
   if (draftTimer) saveDraftNow()
 })

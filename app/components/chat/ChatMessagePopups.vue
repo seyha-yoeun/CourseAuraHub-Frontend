@@ -146,7 +146,8 @@ watch(() => chat.incoming.value?.seq, () => {
 
 function shouldShow(message: ChatMessage) {
   const conversation = chat.findConversation(message.conversationId)
-  if (conversation?.muted || conversation?.type === 'course') return false
+  // Being @mentioned gets through a muted conversation and a course chat
+  if (!chat.mentionsMe(message) && (conversation?.muted || conversation?.type === 'course')) return false
   const reading = chat.activeId.value === message.conversationId && document.visibilityState === 'visible'
   if (reading) return false
   return !listOnScreen(route.path)
@@ -160,7 +161,8 @@ function listOnScreen(path: string) {
 function show(message: ChatMessage) {
   const conversation = chat.findConversation(message.conversationId)
   const sender = message.sender
-  const title = conversation?.type === 'support' ? t('Support') : sender?.name ?? conversation?.title ?? t('New message')
+  const name = conversation?.type === 'support' ? t('Support') : sender?.name ?? conversation?.title ?? t('New message')
+  const title = chat.mentionsMe(message) ? t('{name} mentioned you', { name }) : name
   const existing = popups.value.find(popup => popup.conversationId === message.conversationId)
   const popup: Popup = existing ?? reactive<Popup>({
     conversationId: message.conversationId,
@@ -181,7 +183,7 @@ function show(message: ChatMessage) {
   popup.seq = chat.incoming.value?.seq ?? popup.seq + 1
   popup.sender = sender
   popup.title = title
-  popup.context = conversation?.type === 'group' ? conversation.title : null
+  popup.context = conversation?.type === 'group' || conversation?.type === 'course' ? conversation.title : null
   popup.preview = t(previewOf(message))
   popup.count += 1
   popup.canReply = Boolean(conversation?.canSend)

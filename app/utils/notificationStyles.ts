@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  AtSign,
   Award,
   BarChart3,
   BellRing,
@@ -49,6 +50,7 @@ export const notificationStyles: Record<AppNotification['type'], NotificationSty
   payout: { icon: Wallet, iconClass: 'text-emerald-400 light:text-emerald-700', bgClass: 'bg-emerald-400/15 light:bg-emerald-50' },
   lesson_question: { icon: HelpCircle, iconClass: 'text-blue-400 light:text-blue-700', bgClass: 'bg-blue-400/15 light:bg-blue-50' },
   chat_message: { icon: MessageCircle, iconClass: 'text-brand-300 light:text-brand-600', bgClass: 'bg-brand-400/15 light:bg-brand-50' },
+  chat_mention: { icon: AtSign, iconClass: 'text-amber-300 light:text-amber-700', bgClass: 'bg-amber-400/15 light:bg-amber-50' },
   assignment: { icon: ClipboardCheck, iconClass: 'text-emerald-400 light:text-emerald-700', bgClass: 'bg-emerald-400/15 light:bg-emerald-50' },
   course_review: { icon: ShieldCheck, iconClass: 'text-amber-400 light:text-amber-700', bgClass: 'bg-amber-400/15 light:bg-amber-50' },
   course_survey: { icon: MessageSquareText, iconClass: 'text-blue-400 light:text-blue-700', bgClass: 'bg-blue-400/15 light:bg-blue-50' },

@@ -168,6 +168,12 @@
               <template v-else>{{ subtitleOf(item) }}</template>
             </p>
             <span
+              v-if="item.unreadMentions"
+              class="ml-auto shrink-0 rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] leading-none font-extrabold text-zinc-900"
+              :title="t('{count} unread mentions', { count: item.unreadMentions })"
+              :aria-label="t('{count} unread mentions', { count: item.unreadMentions })"
+            >@</span>
+            <span
               v-if="item.unread"
               class="ml-auto shrink-0 rounded-full px-1.75 py-0.5 text-[11px] font-bold"
               :class="item.muted ? 'bg-white/15 text-white/70 light:bg-slate-200 light:text-slate-600' : 'bg-brand-500 text-white'"
@@ -217,7 +223,7 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { BellOff, CheckCheck, Eye, EyeOff, Loader2, MailPlus, MessageSquareText, MessagesSquare, Pin, Search, SearchX, Settings, SquarePen } from 'lucide-vue-next'
+import { AtSign, BellOff, CheckCheck, Eye, EyeOff, Loader2, MailPlus, MessageSquareText, MessagesSquare, Pin, Search, SearchX, Settings, SquarePen } from 'lucide-vue-next'
 import type { ChatConversation, ChatSearchHit } from '~/types/chat'
 import { useAppToast } from '~/composables/useAppToast'
 import { useChatApi } from '~/composables/useChatApi'
@@ -271,7 +277,7 @@ onBeforeUnmount(() => observer?.disconnect())
 const sectionLabel = 'flex items-center gap-1 px-2.5 pt-2 pb-1 text-[10.5px] font-bold tracking-wide text-white/40 uppercase light:text-slate-400'
 const iconButton = 'cursor-pointer rounded-lg p-2 text-white/60 transition-colors hover:bg-white/8 hover:text-white light:text-slate-500 light:hover:bg-slate-100 light:hover:text-slate-900'
 
-type Filter = 'all' | 'unread' | 'direct' | 'groups' | 'hidden'
+type Filter = 'all' | 'unread' | 'mentions' | 'direct' | 'groups' | 'hidden'
 const filter = ref<Filter>('all')
 
 // Conversations opened from the hidden list come back from the server still marked hidden; they stay out of here
@@ -280,6 +286,7 @@ const shown = computed(() => chat.conversations.value.filter(item => !item.hidde
 const filterOptions = computed<{ value: Filter, label: string, count?: number, icon?: Component }[]>(() => [
   { value: 'all', label: t('All') },
   { value: 'unread', label: t('Unread'), count: shown.value.filter(item => item.unread > 0).length },
+  { value: 'mentions', label: t('Mentions'), icon: AtSign, count: shown.value.filter(item => item.unreadMentions > 0).length },
   { value: 'direct', label: t('Direct') },
   { value: 'groups', label: t('Groups') },
   { value: 'hidden', label: t('Hidden'), icon: EyeOff },
@@ -288,6 +295,7 @@ const filterOptions = computed<{ value: Filter, label: string, count?: number, i
 function inFilter(item: ChatConversation) {
   switch (filter.value) {
     case 'unread': return item.unread > 0
+    case 'mentions': return item.unreadMentions > 0
     case 'direct': return item.type === 'direct' || item.type === 'support'
     case 'groups': return item.type === 'group' || item.type === 'course'
     default: return true
@@ -390,6 +398,7 @@ onBeforeUnmount(() => {
 const emptyState = computed(() => {
   if (search.value.trim()) return { icon: SearchX, title: t('No conversations match.'), hint: t('Try another name or course.') }
   if (filter.value === 'unread') return { icon: CheckCheck, title: t(`You're all caught up`), hint: t('No unread messages.') }
+  if (filter.value === 'mentions') return { icon: AtSign, title: t('No unread mentions'), hint: t('When someone @mentions you in a group or course chat, it shows here.') }
   if (filter.value === 'direct') return { icon: MessagesSquare, title: t('No direct conversations yet'), hint: t('Message a classmate or your instructor.') }
   if (filter.value === 'groups') return { icon: MessagesSquare, title: t('No groups or course chats yet'), hint: t('Start a study group or open a course chat.') }
   return { icon: MessagesSquare, title: t('No conversations yet'), hint: t('Start one with a classmate or your instructor.') }

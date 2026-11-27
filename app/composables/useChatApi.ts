@@ -50,7 +50,7 @@ export function useChatApi() {
     $fetch<ChatConversation>(`/api/me/chat/courses/${encodeURIComponent(slug)}/channel`)
   const messages = (id: number, options: { before?: number, after?: number, limit?: number } = {}) =>
     $fetch<ChatMessagePage>(`/api/me/chat/conversations/${id}/messages`, { query: q(options) })
-  const sendMessage = (id: number, body: { clientMessageId: string, body?: string | null, attachmentIds?: string[], replyToMessageId?: number | null }) =>
+  const sendMessage = (id: number, body: { clientMessageId: string, body?: string | null, attachmentIds?: string[], replyToMessageId?: number | null, mentionUserIds?: string[] }) =>
     $fetch<ChatMessage>(`/api/me/chat/conversations/${id}/messages`, { method: 'POST', body })
   const markRead = (id: number, messageId: number) =>
     $fetch<number>(`/api/me/chat/conversations/${id}/read`, { method: 'PUT', body: { messageId } })
@@ -58,8 +58,9 @@ export function useChatApi() {
   const searchMessages = (params: ChatSearchParams) =>
     $fetch<ChatSearchPage>(`/api/me/chat/search`, { query: q({ ...params }) })
   /** Changes the text of my own message, within the edit window. */
-  const editMessage = (messageId: number, body: string | null) =>
-    $fetch<ChatMessage>(`/api/me/chat/messages/${messageId}`, { method: 'PATCH', body: { body } })
+  /** `mentionUserIds` replaces who it @mentions; left out, the mentions stay. */
+  const editMessage = (messageId: number, body: string | null, mentionUserIds?: string[]) =>
+    $fetch<ChatMessage>(`/api/me/chat/messages/${messageId}`, { method: 'PATCH', body: { body, mentionUserIds } })
   const deleteMessage = (messageId: number) => $fetch<ChatMessage>(`/api/me/chat/messages/${messageId}`, { method: 'DELETE' })
   /** Removes a message from my own view only. */
   const deleteForMe = (messageId: number) => $fetch(`/api/me/chat/messages/${messageId}/for-me`, { method: 'DELETE' })

@@ -10,6 +10,7 @@ import type {
   PendingChatMessage,
 } from '~/types/chat'
 import { useAppToast } from '~/composables/useAppToast'
+import { useAuthStore } from '~/composables/useAuth'
 import { useChatDrafts } from '~/composables/useChatDrafts'
 import { stripFormatting } from '~/utils/chatText'
 import { useChatApi } from '~/composables/useChatApi'
@@ -95,6 +96,7 @@ export function useChat() {
   const api = useChatApi()
   const toast = useAppToast()
   const drafts = useChatDrafts()
+  const auth = useAuthStore()
 
   const conversations = useState<ChatConversation[]>('chat-conversations', () => [])
   const nextCursor = useState<string | null>('chat-next-cursor', () => null)
@@ -364,7 +366,7 @@ export function useChat() {
   /** Sends a message, shown at once and confirmed by the server. A retry reuses its clientMessageId. */
   /** Sends a message, optionally as a reply to one in this thread; shown at once, confirmed by the server. */
   async function send(conversationId: number, body: string, attachmentIds: string[] = [], me?: ChatPerson | null,
-    replyTo?: ChatMessage | null) {
+    replyTo?: ChatMessage | null, mentions: ChatPerson[] = []) {
     // Reading old history: bring the newest messages back first, so the new one lands after them
     if (hasNewer.value[conversationId]) await jumpToLatest(conversationId).catch(() => {})
     const clientMessageId = newClientId()
@@ -379,6 +381,7 @@ export function useChat() {
       attachments: [],
       reactions: [],
       editedAt: null,
+      mentions,
       // Shown straight away from what's on screen; the server's copy replaces it
       replyTo: replyTo
         ? { id: replyTo.id, sender: replyTo.sender, preview: previewOf(replyTo), unavailable: replyTo.deleted || replyTo.hidden }
@@ -389,9 +392,16 @@ export function useChat() {
       pending: true,
       attachmentIds,
       replyToMessageId: replyTo?.id ?? null,
+      mentionUserIds: mentions.flatMap(person => person.id ? [person.id] : []),
     }
     setMessages(conversationId, [...(messages.value[conversationId] ?? []), optimistic])
     await deliver(optimistic)
+  }
+
+  /** Whether a message @mentions the signed-in person. */
+  function mentionsMe(message: ChatMessage) {
+    const myId = auth.user?.userId
+    return Boolean(myId && message.mentions?.some(person => person.id === myId))
   }
 
   /**
@@ -415,13 +425,13 @@ export function useChat() {
   }
 
   /** Changes the text of my own message: shown at once, then the server's copy; put back if it fails. */
-  async function editMessage(message: ChatMessage, body: string) {
+  async function editMessage(message: ChatMessage, body: string, mentions?: ChatPerson[]) {
     const text = body.trim() || null
-    const edited = { ...message, body: text, editedAt: new Date().toISOString() }
+    const edited = { ...message, body: text, editedAt: new Date().toISOString(), mentions: mentions ?? message.mentions }
     upsertMessage(edited)
     syncPreview(edited)
     try {
-      const saved = await api.editMessage(message.id, text)
+      const saved = await api.editMessage(message.id, text, mentions?.flatMap(person => person.id ? [person.id] : []))
       upsertMessage(saved)
       syncPreview(saved)
     } catch (err) {
@@ -463,6 +473,7 @@ export function useChat() {
       body: message.body,
       attachmentIds: message.attachmentIds ?? [],
       replyToMessageId: message.replyToMessageId ?? null,
+      mentionUserIds: message.mentionUserIds ?? [],
     }
     // Attachments go over REST, so a file never travels in a WebSocket frame
     if (!payload.attachmentIds.length && publish('send', payload)) {
@@ -480,6 +491,7 @@ export function useChat() {
         body: payload.body,
         attachmentIds: payload.attachmentIds,
         replyToMessageId: payload.replyToMessageId,
+        mentionUserIds: payload.mentionUserIds,
       })
       upsertMessage(saved)
       onMessageCreated(saved)
@@ -512,7 +524,7 @@ export function useChat() {
       const conversation = findConversation(id)
       const newest = lastConfirmedId(id)
       if (!threadVisible(id) || !newest || (conversation && conversation.lastReadMessageId >= newest)) return
-      if (conversation) upsertConversation({ ...conversation, unread: 0, lastReadMessageId: newest })
+      if (conversation) upsertConversation({ ...conversation, unread: 0, unreadMentions: 0, lastReadMessageId: newest })
       if (!publish('read', { conversationId: id, messageId: newest })) {
         await api.markRead(id, newest).catch(() => {})
         await loadUnread()
@@ -562,6 +574,9 @@ export function useChat() {
         : conversation.lastMessage,
       lastActivityAt: isNewer ? message.createdAt : conversation.lastActivityAt,
       unread: fromOther && !threadVisible(message.conversationId) ? conversation.unread + 1 : conversation.unread,
+      unreadMentions: fromOther && !threadVisible(message.conversationId) && mentionsMe(message)
+        ? conversation.unreadMentions + 1
+        : conversation.unreadMentions,
     })
     if (message.sender?.id) clearTyping(message.conversationId, message.sender.id)
     if (!fromOther) return
@@ -728,7 +743,7 @@ export function useChat() {
     conversations, nextCursor, loaded, loadError, unreadTotal, messages, hasOlder, hasNewer, typing, invites, connected, activeId, incoming,
     connect, disconnect, loadConversations, refreshConversation, upsertConversation, dropConversation, findConversation,
     openThread, closeThread, loadOlder, loadNewer, jumpToLatest, catchUp, send, deleteForMe, showMessage, retry, discard, upsertMessage, markRead, notifyTyping,
-    toggleReaction, editMessage,
+    toggleReaction, editMessage, mentionsMe,
     loadInvites, loadUnread,
   }
 }

@@ -300,6 +300,7 @@
       <MessageComposer
         ref="composer"
         :conversation-id="conversationId"
+        :mention-context="mentionContext"
         :disabled-reason="conversation.canSend ? null : conversation.readOnlyReason"
         :reply-to="replyingTo"
         :editing="editing"
@@ -809,7 +810,14 @@ async function jumpToLatest() {
   scrollToBottom(true)
 }
 
-async function send(body: string, attachmentIds: string[]) {
+// Group and course chats can @mention people; direct and support chats can't
+const mentionContext = computed(() => {
+  const value = conversation.value
+  if (!value || (value.type !== 'group' && value.type !== 'course')) return null
+  return { conversationId: value.id, type: value.type, courseSlug: value.course?.slug ?? null }
+})
+
+async function send(body: string, attachmentIds: string[], mentions: ChatPerson[] = []) {
   const replyTo = replyingTo.value
   replyingTo.value = null
   unreadAfterId.value = null
@@ -817,7 +825,7 @@ async function send(body: string, attachmentIds: string[]) {
   pinnedToBottom.value = true
   scrollToBottom()
   try {
-    await chat.send(props.conversationId, body, attachmentIds, me(), replyTo)
+    await chat.send(props.conversationId, body, attachmentIds, me(), replyTo, mentions)
   } catch (err) {
     toast.error(t('Message not sent'), getErrorMessage(err, t('Unable to send the message')))
   }
@@ -1063,14 +1071,14 @@ function editLast() {
   if (last) startEdit(last)
 }
 
-async function saveEdit(body: string) {
+async function saveEdit(body: string, mentions: ChatPerson[] = []) {
   const message = editing.value
   editing.value = null
   if (!message) return
   const current = items.value.find(item => item.id === message.id) ?? message
   if ((current.body ?? '').trim() === body.trim()) return
   try {
-    await chat.editMessage(current, body)
+    await chat.editMessage(current, body, mentions)
   } catch (err) {
     toast.error(t('Message not edited'), getErrorMessage(err, t('Unable to edit the message')))
   }

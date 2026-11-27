@@ -63,6 +63,8 @@ export interface ChatMessage {
   createdAt: string
   /** When the sender last edited it, or null */
   editedAt: string | null
+  /** People it @mentions (group and course chats); empty once deleted or hidden */
+  mentions: ChatPerson[]
 }
 
 /** A message on its way: shown at once, replaced when the server confirms it. */
@@ -71,6 +73,7 @@ export interface PendingChatMessage extends ChatMessage {
   failed?: boolean
   attachmentIds?: string[]
   replyToMessageId?: number | null
+  mentionUserIds?: string[]
 }
 
 /** A conversation a search hit is in, named for me */
@@ -169,6 +172,8 @@ export interface ChatConversation {
   peer: ChatPerson | null
   lastMessage: ChatLastMessage | null
   unread: number
+  /** Unread messages that @mention me */
+  unreadMentions: number
   muted: boolean
   /** I hid it from my list and no message has arrived since */
   hidden: boolean

@@ -81,7 +81,7 @@
             <div v-if="message.body" class="flex min-w-0 flex-col gap-1.5">
               <template v-for="(block, blockIndex) in blocks" :key="blockIndex">
                 <ChatCodeBlock v-if="block.kind === 'code'" :code="block.code" :lang="block.lang" :dark="message.mine" />
-                <p v-else class="break-words whitespace-pre-line [overflow-wrap:anywhere]"><template v-for="(token, index) in block.tokens" :key="index"><a v-if="token.href" :href="token.href" target="_blank" rel="noopener noreferrer nofollow" draggable="false" class="underline decoration-1 underline-offset-2" :class="[styleOf(token), message.mine ? 'decoration-white/60 hover:decoration-white' : 'text-brand-300 decoration-brand-300/50 hover:decoration-brand-300 light:text-brand-700 light:decoration-brand-700/40']">{{ token.value }}</a><code v-else-if="token.code" class="rounded-md px-1 py-px font-mono text-[0.9em]" :class="message.mine ? 'bg-black/25' : 'bg-white/10 text-rose-200 light:bg-slate-100 light:text-rose-700'">{{ token.value }}</code><span v-else-if="token.bold || token.italic || token.strike" :class="styleOf(token)">{{ token.value }}</span><template v-else>{{ token.value }}</template></template></p>
+                <p v-else class="break-words whitespace-pre-line [overflow-wrap:anywhere]"><template v-for="(token, index) in block.tokens" :key="index"><a v-if="token.href" :href="token.href" target="_blank" rel="noopener noreferrer nofollow" draggable="false" class="underline decoration-1 underline-offset-2" :class="[styleOf(token), message.mine ? 'decoration-white/60 hover:decoration-white' : 'text-brand-300 decoration-brand-300/50 hover:decoration-brand-300 light:text-brand-700 light:decoration-brand-700/40']">{{ token.value }}</a><code v-else-if="token.code" class="rounded-md px-1 py-px font-mono text-[0.9em]" :class="message.mine ? 'bg-black/25' : 'bg-white/10 text-rose-200 light:bg-slate-100 light:text-rose-700'">{{ token.value }}</code><span v-else-if="token.bold || token.italic || token.strike" :class="styleOf(token)">{{ token.value }}</span><template v-else><template v-for="(part, partIndex) in mentionParts(token.value)" :key="partIndex"><span v-if="part.mention" :class="mentionClass(part.mention)">{{ part.text }}</span><template v-else>{{ part.text }}</template></template></template></template></p>
               </template>
             </div>
 
@@ -321,6 +321,38 @@ function reactionLabel(reaction: ChatReaction) {
 }
 
 const blocks = computed(() => props.message.body ? formatMessage(props.message.body) : [])
+
+// ---- @mentions: "@Name" of the people the message mentions stands out, more so when it's me ----
+
+const mentionPattern = computed(() => {
+  const names = [...new Set((props.message.mentions ?? []).map(person => person.name))]
+    .sort((a, b) => b.length - a.length)
+    .map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  return names.length ? new RegExp(`@(${names.join('|')})`, 'g') : null
+})
+
+function mentionParts(value: string): { text: string, mention: 'me' | 'other' | null }[] {
+  const pattern = mentionPattern.value
+  if (!pattern) return [{ text: value, mention: null }]
+  const myName = (props.message.mentions ?? []).find(person => person.id === auth.user?.userId)?.name
+  const parts: { text: string, mention: 'me' | 'other' | null }[] = []
+  let last = 0
+  for (const match of value.matchAll(pattern)) {
+    const start = match.index ?? 0
+    if (start > last) parts.push({ text: value.slice(last, start), mention: null })
+    parts.push({ text: match[0], mention: match[1] === myName ? 'me' : 'other' })
+    last = start + match[0].length
+  }
+  if (last < value.length) parts.push({ text: value.slice(last), mention: null })
+  return parts
+}
+
+function mentionClass(kind: 'me' | 'other') {
+  if (props.message.mine) return kind === 'me' ? 'rounded bg-white/25 px-0.5 font-semibold' : 'font-semibold'
+  return kind === 'me'
+    ? 'rounded bg-amber-400/25 px-0.5 font-semibold text-amber-200 light:bg-amber-100 light:text-amber-800'
+    : 'font-semibold text-brand-300 light:text-brand-700'
+}
 
 function styleOf(token: ChatInlineToken) {
   return [token.bold && 'font-bold', token.italic && 'italic', token.strike && 'line-through opacity-80']

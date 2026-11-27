@@ -75,7 +75,7 @@ export type CourseFormData = Omit<
 
 export interface AppNotification {
   id: number
-  type: 'enrolled' | 'subscription' | 'payment_failed' | 'order_refunded' | 'refund_request' | 'certificate_issued' | 'new_lesson' | 'live_session' | 'course_updated' | 'new_enrollment' | 'course_completed' | 'member_card' | 'payout' | 'lesson_question' | 'chat_message' | 'assignment' | 'course_review' | 'course_survey' | 'course_reminder' | 'announcement' | 'weekly_report'
+  type: 'enrolled' | 'subscription' | 'payment_failed' | 'order_refunded' | 'refund_request' | 'certificate_issued' | 'new_lesson' | 'live_session' | 'course_updated' | 'new_enrollment' | 'course_completed' | 'member_card' | 'payout' | 'lesson_question' | 'chat_message' | 'chat_mention' | 'assignment' | 'course_review' | 'course_survey' | 'course_reminder' | 'announcement' | 'weekly_report'
   title: string
   message: string
   // Frontend path to open, such as a course page
