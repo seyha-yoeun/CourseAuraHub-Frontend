@@ -11,6 +11,7 @@ import type {
 } from '~/types/chat'
 import { useAppToast } from '~/composables/useAppToast'
 import { useChatDrafts } from '~/composables/useChatDrafts'
+import { stripFormatting } from '~/utils/chatText'
 import { useChatApi } from '~/composables/useChatApi'
 
 const PAGE_SIZE = 30
@@ -80,7 +81,9 @@ function withMyReaction(reactions: ChatReaction[], emoji: string | null, me: Cha
 export function previewOf(message: ChatMessage) {
   if (message.deleted) return 'Message deleted'
   if (message.hidden) return 'Message hidden'
-  if (message.body?.trim()) return message.body.trim().replace(/\s+/g, ' ').slice(0, 120)
+  // Without **, ``` and the other formatting marks
+  const text = message.body ? stripFormatting(message.body).trim() : ''
+  if (text) return text.replace(/\s+/g, ' ').slice(0, 120)
   return message.attachments.length > 1 ? `Sent ${message.attachments.length} files` : 'Sent a file'
 }
 

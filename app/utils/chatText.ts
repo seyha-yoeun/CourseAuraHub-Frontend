@@ -29,6 +29,92 @@ export function tokenize(body: string): ChatTextToken[] {
   return tokens
 }
 
+// ---- Formatting: ```code blocks```, `inline code`, **bold**, _italic_, ~~strike~~ ----
+
+/** A piece of formatted text: what it says, and how it looks. */
+export interface ChatInlineToken {
+  value: string
+  href?: string
+  code?: boolean
+  bold?: boolean
+  italic?: boolean
+  strike?: boolean
+}
+
+export type ChatBlock =
+  | { kind: 'text', tokens: ChatInlineToken[] }
+  | { kind: 'code', lang: string, code: string }
+
+const FENCE = /```([\w+#.-]*)[ \t]*\n?([\s\S]*?)```/g
+const INLINE_CODE = /`([^`\n]+)`/g
+// Markers that open and close on the same line; _italic_ only between non-word characters, so snake_case stays
+const EMPHASIS = /\*\*([^\n]+?)\*\*|~~([^\n]+?)~~|(?<![\p{L}\p{N}_])_([^_\n]+?)_(?![\p{L}\p{N}_])/gu
+
+type Style = Pick<ChatInlineToken, 'bold' | 'italic' | 'strike'>
+
+function emphasis(text: string, style: Style, out: ChatInlineToken[]) {
+  let last = 0
+  for (const match of text.matchAll(EMPHASIS)) {
+    const start = match.index ?? 0
+    if (start > last) links(text.slice(last, start), style, out)
+    const [whole, bold, strike, italic] = match
+    if (bold !== undefined) emphasis(bold, { ...style, bold: true }, out)
+    else if (strike !== undefined) emphasis(strike, { ...style, strike: true }, out)
+    else emphasis(italic ?? '', { ...style, italic: true }, out)
+    last = start + whole.length
+  }
+  if (last < text.length) links(text.slice(last), style, out)
+}
+
+function links(text: string, style: Style, out: ChatInlineToken[]) {
+  for (const token of tokenize(text)) {
+    out.push(token.kind === 'link' ? { value: token.value, href: token.href, ...style } : { value: token.value, ...style })
+  }
+}
+
+/** Inline formatting of one text block: code spans first (nothing inside them is formatted), then emphasis and links. */
+export function formatInline(text: string): ChatInlineToken[] {
+  const out: ChatInlineToken[] = []
+  let last = 0
+  for (const match of text.matchAll(INLINE_CODE)) {
+    const start = match.index ?? 0
+    if (start > last) emphasis(text.slice(last, start), {}, out)
+    out.push({ value: match[1]!, code: true })
+    last = start + match[0].length
+  }
+  if (last < text.length) emphasis(text.slice(last), {}, out)
+  return out
+}
+
+/** A message as blocks: fenced code blocks, and text blocks with inline formatting between them. */
+export function formatMessage(body: string): ChatBlock[] {
+  const blocks: ChatBlock[] = []
+  let last = 0
+  const addText = (text: string) => {
+    // Line breaks that only separate text from a code block aren't content
+    const trimmed = text.replace(/^\n+|\n+$/g, '')
+    if (trimmed) blocks.push({ kind: 'text', tokens: formatInline(trimmed) })
+  }
+  for (const match of body.matchAll(FENCE)) {
+    const start = match.index ?? 0
+    addText(body.slice(last, start))
+    blocks.push({ kind: 'code', lang: match[1] ?? '', code: (match[2] ?? '').replace(/\n$/, '') })
+    last = start + match[0].length
+  }
+  addText(body.slice(last))
+  return blocks
+}
+
+/** The text without formatting marks, for previews (the backend does the same in ChatViews.preview). */
+export function stripFormatting(body: string): string {
+  return body
+    .replace(/```[\w+#.-]*/g, '')
+    .replace(/\*\*([^\n]+?)\*\*/g, '$1')
+    .replace(/~~([^\n]+?)~~/g, '$1')
+    .replace(/(?<![\p{L}\p{N}_])_([^_\n]+?)_(?![\p{L}\p{N}_])/gu, '$1')
+    .replace(/`/g, '')
+}
+
 export interface ChatSnippetPart {
   text: string
   match: boolean

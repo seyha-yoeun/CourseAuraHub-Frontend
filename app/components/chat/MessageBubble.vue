@@ -77,7 +77,13 @@
           <p v-if="message.deleted">{{ t('Message deleted') }}</p>
           <p v-else-if="message.hidden">{{ t('This message was hidden by a moderator') }}</p>
           <template v-else>
-            <p v-if="message.body" class="break-words whitespace-pre-line [overflow-wrap:anywhere]"><template v-for="(token, index) in tokens" :key="index"><a v-if="token.kind === 'link'" :href="token.href" target="_blank" rel="noopener noreferrer nofollow" draggable="false" class="underline decoration-1 underline-offset-2" :class="message.mine ? 'decoration-white/60 hover:decoration-white' : 'text-brand-300 decoration-brand-300/50 hover:decoration-brand-300 light:text-brand-700 light:decoration-brand-700/40'">{{ token.value }}</a><template v-else>{{ token.value }}</template></template></p>
+            <!-- Text blocks with **bold**, _italic_, ~~strike~~, `code` and links; ``` blocks as code -->
+            <div v-if="message.body" class="flex min-w-0 flex-col gap-1.5">
+              <template v-for="(block, blockIndex) in blocks" :key="blockIndex">
+                <ChatCodeBlock v-if="block.kind === 'code'" :code="block.code" :lang="block.lang" :dark="message.mine" />
+                <p v-else class="break-words whitespace-pre-line [overflow-wrap:anywhere]"><template v-for="(token, index) in block.tokens" :key="index"><a v-if="token.href" :href="token.href" target="_blank" rel="noopener noreferrer nofollow" draggable="false" class="underline decoration-1 underline-offset-2" :class="[styleOf(token), message.mine ? 'decoration-white/60 hover:decoration-white' : 'text-brand-300 decoration-brand-300/50 hover:decoration-brand-300 light:text-brand-700 light:decoration-brand-700/40']">{{ token.value }}</a><code v-else-if="token.code" class="rounded-md px-1 py-px font-mono text-[0.9em]" :class="message.mine ? 'bg-black/25' : 'bg-white/10 text-rose-200 light:bg-slate-100 light:text-rose-700'">{{ token.value }}</code><span v-else-if="token.bold || token.italic || token.strike" :class="styleOf(token)">{{ token.value }}</span><template v-else>{{ token.value }}</template></template></p>
+              </template>
+            </div>
 
             <!-- Pictures: one on its own, several in a grid; they open in the viewer -->
             <div v-if="images.length" :class="[mediaOnly ? '' : 'mt-1.5 overflow-hidden rounded-xl', gridClass]">
@@ -232,7 +238,8 @@ import { Check, Clock, Download, Info, MoreHorizontal, Pin, Reply, SmilePlus } f
 import type { ChatAttachment, ChatMenuAnchor, ChatPerson, ChatReaction, ChatRunPosition, PendingChatMessage } from '~/types/chat'
 import ChatAvatar from '~/components/chat/ChatAvatar.vue'
 import { useAuthStore } from '~/composables/useAuth'
-import { bigEmojiCount, tokenize } from '~/utils/chatText'
+import ChatCodeBlock from '~/components/chat/ChatCodeBlock.vue'
+import { bigEmojiCount, formatMessage, type ChatInlineToken } from '~/utils/chatText'
 
 // Pulling a message this far toward the middle replies; it stretches at most PULL_MAX.
 // Holding a message this long opens its menu on touch screens.
@@ -313,7 +320,11 @@ function reactionLabel(reaction: ChatReaction) {
   return t('{names} reacted with {emoji}', { names: who || String(reaction.count), emoji: reaction.emoji })
 }
 
-const tokens = computed(() => props.message.body ? tokenize(props.message.body) : [])
+const blocks = computed(() => props.message.body ? formatMessage(props.message.body) : [])
+
+function styleOf(token: ChatInlineToken) {
+  return [token.bold && 'font-bold', token.italic && 'italic', token.strike && 'line-through opacity-80']
+}
 const images = computed(() => gone.value ? [] : props.message.attachments.filter(file => file.url && isImage(file.contentType)))
 const shownImages = computed(() => images.value.slice(0, 4))
 const otherFiles = computed(() => gone.value ? [] : props.message.attachments.filter(file => !(file.url && isImage(file.contentType))))

@@ -74,6 +74,31 @@
         </li>
       </ul>
 
+      <!-- Formatting: wraps the selected text, so nobody has to remember the marks -->
+      <Transition
+        enter-active-class="transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none"
+        leave-active-class="transition-[opacity,transform] duration-100 ease-in motion-reduce:transition-none"
+        enter-from-class="opacity-0 translate-y-1"
+        leave-to-class="opacity-0 translate-y-1"
+      >
+        <div v-if="formatBarOpen" class="mb-2 flex flex-wrap items-center gap-0.5 rounded-xl border border-white/10 bg-white/4 p-1 light:border-slate-200 light:bg-slate-50" role="toolbar" :aria-label="t('Formatting')">
+          <button
+            v-for="format in formats"
+            :key="format.key"
+            type="button"
+            :class="capsuleButton"
+            class="size-8!"
+            :title="`${t(format.label)} (${format.hint})`"
+            :aria-label="t(format.label)"
+            @mousedown.prevent
+            @click="wrapSelection(format.before, format.after, format.placeholder)"
+          >
+            <component :is="format.icon" :size="15" />
+          </button>
+          <span class="ml-auto pr-2 text-[10.5px] text-white/35 light:text-slate-400">{{ t('Select text, then pick a style') }}</span>
+        </div>
+      </Transition>
+
       <div class="flex items-end gap-2">
         <!-- One capsule: attach, emoji and the growing text box -->
         <div class="relative flex min-w-0 flex-1 items-end gap-0.5 rounded-[22px] border border-white/10 bg-white/5 py-1 pr-1.5 pl-1 transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-brand-500/50 focus-within:bg-white/7 focus-within:ring-3 focus-within:ring-brand-500/15 light:border-slate-300 light:bg-slate-50 light:focus-within:border-brand-500 light:focus-within:bg-white">
@@ -88,6 +113,17 @@
             <Paperclip :size="18" />
           </button>
           <input ref="fileInput" type="file" class="hidden" :accept="ACCEPT" multiple @change="pickFiles">
+
+          <button
+            type="button"
+            :class="[capsuleButton, formatBarOpen && 'bg-white/10 text-white light:bg-slate-200 light:text-slate-800']"
+            :title="t('Formatting')"
+            :aria-label="t('Formatting')"
+            :aria-expanded="formatBarOpen"
+            @click="formatBarOpen = !formatBarOpen"
+          >
+            <TypeIcon :size="17" />
+          </button>
 
           <button
             type="button"
@@ -165,11 +201,12 @@
 </template>
 
 <script setup lang="ts">
-import { Check, FileText, Lock, Paperclip, Pencil, Reply, SendHorizontal, Smile, X } from 'lucide-vue-next'
+import { Bold, Check, Code, FileText, Italic, Lock, Paperclip, Pencil, Reply, SendHorizontal, Smile, SquareCode, Strikethrough, Type as TypeIcon, X } from 'lucide-vue-next'
 import type { PendingChatMessage } from '~/types/chat'
 import ChatEmojiPicker from '~/components/chat/ChatEmojiPicker.vue'
 import { useAppToast } from '~/composables/useAppToast'
 import { useChatDrafts } from '~/composables/useChatDrafts'
+import { stripFormatting } from '~/utils/chatText'
 import { useFileUpload } from '~/composables/useFileUpload'
 import { getErrorMessage } from '~/utils/apiError'
 
@@ -273,6 +310,34 @@ function closePicker() {
 }
 
 /** Puts the emoji where the caret is, replacing any selected text. */
+// ---- Formatting toolbar ----
+
+const formatBarOpen = ref(false)
+const formats = [
+  { key: 'bold', label: 'Bold', hint: '**text**', icon: Bold, before: '**', after: '**', placeholder: 'bold' },
+  { key: 'italic', label: 'Italic', hint: '_text_', icon: Italic, before: '_', after: '_', placeholder: 'italic' },
+  { key: 'strike', label: 'Strikethrough', hint: '~~text~~', icon: Strikethrough, before: '~~', after: '~~', placeholder: 'text' },
+  { key: 'code', label: 'Inline code', hint: '`code`', icon: Code, before: '`', after: '`', placeholder: 'code' },
+  { key: 'block', label: 'Code block', hint: '```', icon: SquareCode, before: '```\n', after: '\n```', placeholder: 'code' },
+]
+
+/** Puts the marks around the selected text (or a placeholder to type over) and keeps it selected. */
+function wrapSelection(before: string, after: string, placeholder: string) {
+  const element = textarea.value
+  const start = element?.selectionStart ?? text.value.length
+  const end = element?.selectionEnd ?? start
+  const selected = text.value.slice(start, end) || placeholder
+  const next = text.value.slice(0, start) + before + selected + after + text.value.slice(end)
+  if (next.length > MAX_LENGTH) return
+  text.value = next
+  nextTick(() => {
+    if (!element) return
+    element.focus()
+    element.setSelectionRange(start + before.length, start + before.length + selected.length)
+    resize()
+  })
+}
+
 function insertEmoji(emoji: string) {
   const element = textarea.value
   const start = element?.selectionStart ?? text.value.length
@@ -294,7 +359,8 @@ const replyPreview = computed(() => {
   const target = props.replyTo
   if (!target) return ''
   if (target.deleted) return t('Message deleted')
-  if (target.body?.trim()) return target.body.trim().replace(/\s+/g, ' ')
+  const text = target.body ? stripFormatting(target.body).trim() : ''
+  if (text) return text.replace(/\s+/g, ' ')
   return target.attachments.length ? t('Sent a file') : ''
 })
 
