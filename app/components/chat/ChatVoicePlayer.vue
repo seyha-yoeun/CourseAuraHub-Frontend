@@ -54,12 +54,6 @@
   </div>
 </template>
 
-<script lang="ts">
-// Only one voice message plays at a time, anywhere on the page
-let playingNow: HTMLAudioElement | null = null
-const BARS = 36
-</script>
-
 <script setup lang="ts">
 import { Pause, Play } from 'lucide-vue-next'
 
@@ -190,4 +184,10 @@ onBeforeUnmount(() => {
   if (playingNow === audioRef.value) playingNow = null
   audioRef.value?.pause()
 })
+</script>
+
+<script lang="ts">
+// Only one voice message plays at a time, anywhere on the page
+let playingNow: HTMLAudioElement | null = null
+const BARS = 36
 </script>

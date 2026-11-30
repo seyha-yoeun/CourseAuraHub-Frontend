@@ -157,7 +157,8 @@ function count(text: string, char: string) {
   return text.split(char).length - 1
 }
 
-const EMOJI_ONLY = /^[\p{Extended_Pictographic}\p{Emoji_Component}\p{Emoji_Modifier}\u200D\uFE0F\u20E3]+$/u
+// Emoji_Component already covers the joiner (U+200D), variation selector (U+FE0F), keycap (U+20E3) and skin tones
+const EMOJI_ONLY = /^[\p{Extended_Pictographic}\p{Emoji_Component}]+$/u
 const EMOJI_GRAPHEME = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u
 const PICTOGRAPHIC = /\p{Extended_Pictographic}/gu
 

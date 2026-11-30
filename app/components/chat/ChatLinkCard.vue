@@ -20,17 +20,6 @@
   </NuxtLink>
 </template>
 
-<script lang="ts">
-interface Card {
-  title: string
-  image: string | null
-  meta: string
-}
-
-// Module level (not per card), so the same course is loaded once however many messages link to it
-const cache = new Map<string, Promise<Card>>()
-</script>
-
 <script setup lang="ts">
 import { BookOpen, PlayCircle, Route } from 'lucide-vue-next'
 import type { Course } from '~/types'
@@ -80,4 +69,15 @@ watch(() => props.link.to, (key) => {
       if (props.link.to === key) failed.value = true
     })
 }, { immediate: true })
+</script>
+
+<script lang="ts">
+interface Card {
+  title: string
+  image: string | null
+  meta: string
+}
+
+// Module level (not per card), so the same course is loaded once however many messages link to it
+const cache = new Map<string, Promise<Card>>()
 </script>
