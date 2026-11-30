@@ -70,6 +70,10 @@
         </p>
 
         <div v-else ref="bubbleRef" :class="bubbleClass" :title="fullTime">
+          <p v-if="message.forwarded && !gone" class="mb-1 flex items-center gap-1 text-[11px] font-semibold italic" :class="message.mine ? 'text-white/75' : 'text-white/50 light:text-slate-500'">
+            <Forward :size="12" class="shrink-0" />
+            <span class="truncate">{{ message.forwardedFrom ? t('Forwarded from {name}', { name: message.forwardedFrom.name }) : t('Forwarded') }}</span>
+          </p>
           <button
             v-if="message.replyTo && !gone"
             type="button"
@@ -94,6 +98,16 @@
             </div>
             <!-- A course, lesson or learning path of this app, as a card -->
             <ChatLinkCard v-if="appLink" :link="appLink" :dark="message.mine" />
+
+            <!-- Voice messages -->
+            <ChatVoicePlayer
+              v-for="clip in voiceClips"
+              :key="clip.id"
+              :src="clip.url!"
+              :duration-ms="clip.durationMs"
+              :dark="message.mine"
+              :class="(message.body || message.replyTo) && 'mt-1.5'"
+            />
 
             <!-- Pictures: one on its own, several in a grid; they open in the viewer -->
             <div v-if="images.length" :class="[mediaOnly ? '' : 'mt-1.5 overflow-hidden rounded-xl', gridClass]">
@@ -280,12 +294,13 @@
 </template>
 
 <script setup lang="ts">
-import { Check, CircleCheck, Clock, Download, Info, MoreHorizontal, Pin, Reply, SmilePlus } from 'lucide-vue-next'
+import { Check, CircleCheck, Clock, Download, Forward, Info, MoreHorizontal, Pin, Reply, SmilePlus } from 'lucide-vue-next'
 import type { ChatAttachment, ChatMenuAnchor, ChatPerson, ChatReaction, ChatRunPosition, PendingChatMessage } from '~/types/chat'
 import ChatAvatar from '~/components/chat/ChatAvatar.vue'
 import { useAuthStore } from '~/composables/useAuth'
 import ChatCodeBlock from '~/components/chat/ChatCodeBlock.vue'
 import ChatLinkCard from '~/components/chat/ChatLinkCard.vue'
+import ChatVoicePlayer from '~/components/chat/ChatVoicePlayer.vue'
 import { appOrigins, parseAppLink } from '~/utils/chatLinks'
 import { bigEmojiCount, formatMessage, type ChatInlineToken } from '~/utils/chatText'
 
@@ -422,10 +437,12 @@ function styleOf(token: ChatInlineToken) {
 }
 const images = computed(() => gone.value ? [] : props.message.attachments.filter(file => file.url && isImage(file.contentType)))
 const shownImages = computed(() => images.value.slice(0, 4))
-const otherFiles = computed(() => gone.value ? [] : props.message.attachments.filter(file => !(file.url && isImage(file.contentType))))
+const voiceClips = computed(() => gone.value ? [] : props.message.attachments.filter(file => file.url && file.contentType.startsWith('audio/')))
+const otherFiles = computed(() => gone.value ? [] : props.message.attachments
+  .filter(file => !(file.url && (isImage(file.contentType) || file.contentType.startsWith('audio/')))))
 // Pictures alone fill the bubble edge to edge
 const mediaOnly = computed(() => !gone.value && !props.message.body && !props.message.replyTo && images.value.length > 0
-  && !otherFiles.value.length && !imageCaptions.value.length)
+  && !otherFiles.value.length && !imageCaptions.value.length && !voiceClips.value.length && !props.message.forwarded)
 const imageCaptions = computed(() => images.value.flatMap(file => file.caption ? [file.caption] : []))
 
 /** A PDF opens in the viewer; any other file in a new tab. */

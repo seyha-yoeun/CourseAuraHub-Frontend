@@ -338,6 +338,7 @@
 
     <ChatImageViewer :items="viewer?.items ?? NO_IMAGES" :start-index="viewer?.index ?? 0" @close="viewer = null" />
     <PostToLessonDialog :message="postingToLesson" :course="conversation?.course ?? null" @close="postingToLesson = null" />
+    <ForwardDialog :message="forwarding" @close="forwarding = null" />
 
     <PromptModal
       :is-open="reporting !== null"
@@ -408,11 +409,12 @@
 
 <script setup lang="ts">
 import { useNow } from '@vueuse/core'
-import { Archive, ArrowDown, ArrowLeft, Ban, Bell, BellOff, CircleCheck, CircleX, Copy, GraduationCap, Eye, EyeOff, Flag, List as ListIcon, Loader2, MessageCircleOff, MoreVertical, Pencil, Pin, PinOff, Search, Reply as ReplyIcon, Trash2, Undo2, Upload, Users } from 'lucide-vue-next'
+import { Archive, ArrowDown, ArrowLeft, Ban, Bell, BellOff, CircleCheck, CircleX, Copy, Forward as ForwardIcon, GraduationCap, Eye, EyeOff, Flag, List as ListIcon, Loader2, MessageCircleOff, MoreVertical, Pencil, Pin, PinOff, Search, Reply as ReplyIcon, Trash2, Undo2, Upload, Users } from 'lucide-vue-next'
 import ChatDialog from '~/components/chat/ChatDialog.vue'
 import ChatImageViewer from '~/components/chat/ChatImageViewer.vue'
 import ChatSearchPanel from '~/components/chat/ChatSearchPanel.vue'
 import PostToLessonDialog from '~/components/chat/PostToLessonDialog.vue'
+import ForwardDialog from '~/components/chat/ForwardDialog.vue'
 import MessageActionsMenu from '~/components/chat/MessageActionsMenu.vue'
 import TypingDots from '~/components/chat/TypingDots.vue'
 import { useModeration } from '~/composables/useModeration'
@@ -935,6 +937,7 @@ const menuItems = computed<ChatMessageAction[]>(() => {
       ? { key: 'unpin', label: t('Unpin'), icon: PinOff, run: () => setPinned(message.id, false) }
       : { key: 'pin', label: t('Pin'), icon: Pin, run: () => setPinned(message.id, true) })
   }
+  if (live && message.kind === 'text') items.push({ key: 'forward', label: t('Forward'), icon: ForwardIcon, run: () => { forwarding.value = message } })
   if (canMarkAnswer(message)) {
     items.push(message.answer
       ? { key: 'unmark-answer', label: t('Unmark answer'), icon: CircleX, run: () => setAnswer(message, false) }
@@ -1017,6 +1020,7 @@ watch(() => route.query.message, (value) => {
 // ---- Answers (group and course chats) and posting to lesson Q&A ----
 
 const postingToLesson = ref<PendingChatMessage | null>(null)
+const forwarding = ref<PendingChatMessage | null>(null)
 
 /** The person who asked, or the chat's staff/admins, may mark a reply as the answer to what it quotes. */
 function canMarkAnswer(message: PendingChatMessage) {

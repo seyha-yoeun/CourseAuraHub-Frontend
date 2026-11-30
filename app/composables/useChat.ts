@@ -86,6 +86,8 @@ export function previewOf(message: ChatMessage) {
   // Without **, ``` and the other formatting marks
   const text = message.body ? stripFormatting(message.body).trim() : ''
   if (text) return text.replace(/\s+/g, ' ').slice(0, 120)
+  const [first] = message.attachments
+  if (message.attachments.length === 1 && first?.contentType.startsWith('audio/')) return 'Voice message'
   return message.attachments.length > 1 ? `Sent ${message.attachments.length} files` : 'Sent a file'
 }
 
@@ -385,6 +387,8 @@ export function useChat() {
       mentions,
       answerId: null,
       answer: false,
+      forwardedFrom: null,
+      forwarded: false,
       // Shown straight away from what's on screen; the server's copy replaces it
       replyTo: replyTo
         ? { id: replyTo.id, sender: replyTo.sender, preview: previewOf(replyTo), unavailable: replyTo.deleted || replyTo.hidden }
@@ -493,7 +497,9 @@ export function useChat() {
       const saved = await api.sendMessage(message.conversationId, {
         clientMessageId: payload.clientMessageId!,
         body: payload.body,
-        attachments: files.length ? files.map(file => ({ fileId: file.fileId, caption: file.caption?.trim() || null })) : undefined,
+        attachments: files.length
+          ? files.map(file => ({ fileId: file.fileId, caption: file.caption?.trim() || null, durationMs: file.durationMs ?? null }))
+          : undefined,
         replyToMessageId: payload.replyToMessageId,
         mentionUserIds: payload.mentionUserIds,
       })

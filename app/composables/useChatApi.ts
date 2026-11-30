@@ -63,6 +63,9 @@ export function useChatApi() {
   /** `mentionUserIds` replaces who it @mentions; left out, the mentions stay. */
   const editMessage = (messageId: number, body: string | null, mentionUserIds?: string[]) =>
     $fetch<ChatMessage>(`/api/me/chat/messages/${messageId}`, { method: 'PATCH', body: { body, mentionUserIds } })
+  /** Sends a copy of a message, files included, into up to 5 of my conversations. */
+  const forwardMessage = (messageId: number, conversationIds: number[]) =>
+    $fetch<ChatMessage[]>(`/api/me/chat/messages/${messageId}/forward`, { method: 'POST', body: { conversationIds } })
   const deleteMessage = (messageId: number) => $fetch<ChatMessage>(`/api/me/chat/messages/${messageId}`, { method: 'DELETE' })
   /** Removes a message from my own view only. */
   const deleteForMe = (messageId: number) => $fetch(`/api/me/chat/messages/${messageId}/for-me`, { method: 'DELETE' })
@@ -121,7 +124,7 @@ export function useChatApi() {
 
   return {
     socketTicket, conversations, unreadCount, conversation, updateConversation, openDirect, openSupport, courseChannel,
-    messages, sendMessage, markRead, searchMessages, editMessage, deleteMessage, deleteForMe, hideMessage, react, unreact, pinMessage, unpinMessage, markAnswer, unmarkAnswer,
+    messages, sendMessage, markRead, searchMessages, editMessage, forwardMessage, deleteMessage, deleteForMe, hideMessage, react, unreact, pinMessage, unpinMessage, markAnswer, unmarkAnswer,
     courseMembers, settings, saveSettings, blocks, block, unblock,
     courseGroups, createGroup, updateGroup, archiveGroup, groupMembers, invite, revokeInvite, removeMember, changeRole,
     transfer, leave, invites, acceptInvite, declineInvite,

@@ -145,6 +145,33 @@
       <div class="flex items-end gap-2">
         <!-- One capsule: attach, emoji and the growing text box -->
         <div class="relative flex min-w-0 flex-1 items-end gap-0.5 rounded-[22px] border border-white/10 bg-white/5 py-1 pr-1.5 pl-1 transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-brand-500/50 focus-within:bg-white/7 focus-within:ring-3 focus-within:ring-brand-500/15 light:border-slate-300 light:bg-slate-50 light:focus-within:border-brand-500 light:focus-within:bg-white">
+          <!-- Recording a voice message: the time, how loud it is, and cancel or send -->
+          <div
+            v-if="recording || voiceBusy"
+            class="absolute inset-0 z-20 flex items-center gap-2 rounded-[inherit] bg-zinc-900 px-1.5 text-slate-100 light:bg-white light:text-slate-800"
+            role="status"
+            :aria-label="t('Recording a voice message')"
+          >
+            <button type="button" :class="capsuleButton" :disabled="voiceBusy" :title="t('Cancel recording')" :aria-label="t('Cancel recording')" @click="finishRecording(false)">
+              <Trash2 :size="17" />
+            </button>
+            <span class="size-2.5 shrink-0 rounded-full bg-rose-500" :class="recording && 'animate-pulse'" aria-hidden="true" />
+            <span class="text-[13px] font-semibold tabular-nums">{{ clock(recordSeconds) }}</span>
+            <span class="flex h-6 min-w-0 flex-1 items-center gap-[2px] overflow-hidden" aria-hidden="true">
+              <span v-for="(bar, index) in levels" :key="index" class="w-[3px] flex-1 rounded-full bg-rose-400/80" :style="{ height: `${Math.max(10, bar * 100)}%` }" />
+            </span>
+            <span class="hidden text-[11px] text-white/40 tabular-nums sm:inline light:text-slate-400">{{ clock(MAX_VOICE_SECONDS) }}</span>
+            <button
+              type="button"
+              class="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-brand-500 text-white transition-transform hover:scale-105 active:scale-95 disabled:opacity-60"
+              :disabled="voiceBusy"
+              :title="t('Send voice message')"
+              :aria-label="t('Send voice message')"
+              @click="finishRecording(true)"
+            >
+              <Loader2 v-if="voiceBusy" :size="16" class="animate-spin" /><SendHorizontal v-else :size="16" />
+            </button>
+          </div>
           <button
             type="button"
             :class="capsuleButton"
@@ -178,6 +205,18 @@
             @click="pickerOpen = !pickerOpen"
           >
             <Smile :size="18" />
+          </button>
+
+          <button
+            v-if="canRecord && !editing"
+            type="button"
+            :class="capsuleButton"
+            :disabled="Boolean(disabledReason)"
+            :title="t('Record a voice message')"
+            :aria-label="t('Record a voice message')"
+            @click="startRecording"
+          >
+            <Mic :size="18" />
           </button>
 
           <Transition
@@ -271,7 +310,7 @@
 </template>
 
 <script setup lang="ts">
-import { Bold, Check, Code, FileText, Italic, Lock, MessageSquareText, Paperclip, Pencil, Reply, SendHorizontal, Smile, SquareCode, Strikethrough, Type as TypeIcon, X } from 'lucide-vue-next'
+import { Bold, Check, Code, FileText, Italic, Loader2, Lock, MessageSquareText, Mic, Paperclip, Pencil, Reply, SendHorizontal, Smile, SquareCode, Strikethrough, Trash2, Type as TypeIcon, X } from 'lucide-vue-next'
 import type { ChatOutgoingFile, ChatPerson, PendingChatMessage } from '~/types/chat'
 import ChatAvatar from '~/components/chat/ChatAvatar.vue'
 import { useAuthStore } from '~/composables/useAuth'
@@ -289,6 +328,9 @@ const MAX_FILES = 5
 const MAX_BYTES = 25 * 1024 * 1024
 const ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf'
 const MAX_CAPTION = 300
+const MAX_VOICE_SECONDS = 300
+// Recorder formats, best first; Safari only has MP4
+const VOICE_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4']
 // Circumference of the upload ring (r = 15)
 const RING = 2 * Math.PI * 15
 
@@ -730,7 +772,121 @@ function submit() {
   nextTick(resize)
 }
 
+// Voice messages
+interface Recording {
+  media: MediaRecorder
+  stream: MediaStream
+  chunks: Blob[]
+  startedAt: number
+  context: AudioContext | null
+  frame: number
+  timer: ReturnType<typeof setInterval>
+}
+
+const canRecord = import.meta.client && typeof MediaRecorder !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia)
+const recording = ref(false)
+const voiceBusy = ref(false)
+const recordSeconds = ref(0)
+// The last few loudness readings, scrolling left
+const levels = ref<number[]>(Array.from({ length: 28 }, () => 0))
+let session: Recording | null = null
+
+function clock(seconds: number) {
+  const whole = Math.max(0, Math.floor(seconds))
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
+}
+
+async function startRecording() {
+  if (session || voiceBusy.value) return
+  let stream: MediaStream
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  } catch {
+    toast.error(t('Microphone not available'), t('Allow the microphone for this site in your browser settings to record a voice message.'))
+    return
+  }
+  const mimeType = VOICE_TYPES.find(type => MediaRecorder.isTypeSupported(type))
+  const media = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+  const chunks: Blob[] = []
+  media.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data) }
+  media.start(250)
+
+  // A live loudness meter
+  let context: AudioContext | null = null
+  let frame = 0
+  try {
+    context = new AudioContext()
+    const analyser = context.createAnalyser()
+    analyser.fftSize = 512
+    context.createMediaStreamSource(stream).connect(analyser)
+    const samples = new Uint8Array(analyser.fftSize)
+    let last = 0
+    const tick = (now: number) => {
+      if (now - last > 90) {
+        last = now
+        analyser.getByteTimeDomainData(samples)
+        let sum = 0
+        for (const sample of samples) sum += ((sample - 128) / 128) ** 2
+        levels.value = [...levels.value.slice(1), Math.min(1, Math.sqrt(sum / samples.length) * 4)]
+      }
+      frame = requestAnimationFrame(tick)
+      if (session) session.frame = frame
+    }
+    frame = requestAnimationFrame(tick)
+  } catch {
+    context = null
+  }
+
+  const startedAt = Date.now()
+  recordSeconds.value = 0
+  const timer = setInterval(() => {
+    recordSeconds.value = (Date.now() - startedAt) / 1000
+    // Stops and sends at the limit
+    if (recordSeconds.value >= MAX_VOICE_SECONDS) finishRecording(true)
+  }, 200)
+  session = { media, stream, chunks, startedAt, context, frame, timer }
+  recording.value = true
+}
+
+/** Stops recording, then sends the clip or throws it away. */
+async function finishRecording(send: boolean) {
+  const current = session
+  if (!current) return
+  session = null
+  recording.value = false
+  clearInterval(current.timer)
+  cancelAnimationFrame(current.frame)
+  current.context?.close().catch(() => {})
+  const durationMs = Math.min(MAX_VOICE_SECONDS * 1000, Date.now() - current.startedAt)
+  await new Promise<void>((resolve) => {
+    if (current.media.state === 'inactive') return resolve()
+    current.media.onstop = () => resolve()
+    current.media.stop()
+  })
+  current.stream.getTracks().forEach(track => track.stop())
+  levels.value = levels.value.map(() => 0)
+  if (!send) return
+  if (durationMs < 800 || !current.chunks.length) {
+    toast.warning(t('Too short'), t('Keep recording a little longer.'))
+    return
+  }
+  // The server checks the plain type, without the codec
+  const type = (current.media.mimeType || 'audio/webm').split(';')[0]!.trim()
+  const extension = type === 'audio/mp4' ? 'm4a' : type === 'audio/ogg' ? 'ogg' : 'webm'
+  const file = new File(current.chunks, `voice-message.${extension}`, { type })
+  voiceBusy.value = true
+  try {
+    const stored = await upload(file, 'CHAT_ATTACHMENT', () => {})
+    emit('send', '', [{ fileId: stored.id, durationMs }], [])
+  } catch (err) {
+    toast.error(t('Voice message not sent'), getErrorMessage(err, t('The recording could not be uploaded')))
+  } finally {
+    voiceBusy.value = false
+  }
+}
+
 onBeforeUnmount(() => {
+  if (session) finishRecording(false)
   files.value.forEach(release)
   if (suggestTimer) clearTimeout(suggestTimer)
   // Leaving mid-sentence keeps what was typed

@@ -27,12 +27,15 @@ export interface ChatAttachment {
   downloadUrl: string | null
   /** What the sender wrote about it */
   caption: string | null
+  /** How long a voice message is */
+  durationMs: number | null
 }
 
 /** A file going out with a message: an upload's id, and what the sender wrote about it. */
 export interface ChatOutgoingFile {
   fileId: string
   caption?: string | null
+  durationMs?: number | null
 }
 
 /** Everyone who reacted to a message with one emoji. */
@@ -79,6 +82,9 @@ export interface ChatMessage {
   answerId: number | null
   /** This reply is the marked answer to the message it quotes */
   answer: boolean
+  /** Who first wrote a forwarded message (null when they're gone, or for messages written here) */
+  forwardedFrom: ChatPerson | null
+  forwarded: boolean
 }
 
 /** A message on its way: shown at once, replaced when the server confirms it. */
