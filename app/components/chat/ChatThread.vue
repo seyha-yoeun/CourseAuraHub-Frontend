@@ -408,7 +408,7 @@
 </template>
 
 <script setup lang="ts">
-import { useNow } from '@vueuse/core'
+import { useIntervalFn, useNow } from '@vueuse/core'
 import { Archive, ArrowDown, ArrowLeft, Ban, Bell, BellOff, CircleCheck, CircleX, Copy, Forward as ForwardIcon, GraduationCap, Eye, EyeOff, Flag, List as ListIcon, Loader2, MessageCircleOff, MoreVertical, Pencil, Pin, PinOff, Search, Reply as ReplyIcon, Trash2, Undo2, Upload, Users } from 'lucide-vue-next'
 import ChatDialog from '~/components/chat/ChatDialog.vue'
 import ChatImageViewer from '~/components/chat/ChatImageViewer.vue'
@@ -478,7 +478,8 @@ const subtitle = computed(() => {
 
 // ---- Presence: "Active now", or how long ago (refreshed every minute) ----
 
-const now = useNow({ interval: 60_000 })
+// VueUse 15 dropped `interval` and ticks every animation frame by default; a minute is plenty here
+const now = useNow({ scheduler: update => useIntervalFn(update, 60_000) })
 const peerOnline = computed(() => conversation.value?.type === 'direct' && Boolean(conversation.value.peerPresence?.online))
 
 const presenceText = computed(() => {

@@ -34,7 +34,7 @@
     </span>
 
     <!-- Others' avatar sits beside the last bubble of their run -->
-    <div v-if="!message.mine" class="w-8 shrink-0" :class="reactions.length && 'mb-4'" :style="pullStyle">
+    <div v-if="!message.mine" class="w-8 shrink-0" :class="reactions.length > 0 && 'mb-4'" :style="pullStyle">
       <ChatAvatar v-if="showAvatar" :person="message.sender" size="sm" />
     </div>
 
@@ -136,7 +136,7 @@
               <p v-for="(caption, index) in imageCaptions" :key="index">{{ caption }}</p>
             </div>
 
-            <div v-if="otherFiles.length" class="flex flex-col gap-1.5" :class="(message.body || images.length) && 'mt-1.5'">
+            <div v-if="otherFiles.length" class="flex flex-col gap-1.5" :class="(Boolean(message.body) || images.length > 0) && 'mt-1.5'">
               <!-- A file: opens (PDFs in the viewer), with its own download button -->
               <div
                 v-for="file in otherFiles"
