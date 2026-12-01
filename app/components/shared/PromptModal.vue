@@ -101,6 +101,10 @@ const props = withDefaults(defineProps<{
   // Keep the confirm button disabled until the value differs from initialValue (renames)
   requireChange?: boolean
 }>(), {
+  description: '',
+  label: '',
+  placeholder: '',
+  confirmLabel: '',
   tone: 'primary',
   required: false,
   maxlength: 1000,

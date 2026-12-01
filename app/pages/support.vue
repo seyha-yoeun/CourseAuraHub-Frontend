@@ -6,7 +6,7 @@
     :sections="faqs"
   >
     <template #before>
-      <div class="mb-6 grid gap-3 sm:grid-cols-3">
+      <div class="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <NuxtLink
           v-for="channel in channels"
           :key="channel.label"
@@ -23,7 +23,7 @@
 </template>
 
 <script setup lang="ts">
-import { LifeBuoy, Mail, BookOpen, ShieldCheck } from 'lucide-vue-next'
+import { LifeBuoy, Mail, BookOpen, MessageCircle, ShieldCheck } from 'lucide-vue-next'
 import InfoPageShell from '~/components/shared/InfoPageShell.vue'
 
 const { t } = useT()
@@ -32,6 +32,8 @@ definePageMeta({ layout: false })
 useHead({ title: () => t('Support') })
 
 const channels = [
+  // Signed-out visitors are sent to sign in first, then land in the support chat
+  { label: 'Chat with support', desc: 'Usually answered within a day', href: '/chat?support=1', icon: MessageCircle },
   { label: 'Email support', desc: 'support@courseaurahub.com', href: 'mailto:support@courseaurahub.com', icon: Mail },
   { label: 'Terms of Service', desc: 'Licensing, payments & refunds', href: '/terms', icon: BookOpen },
   { label: 'Privacy Policy', desc: 'How we handle your data', href: '/privacy', icon: ShieldCheck }

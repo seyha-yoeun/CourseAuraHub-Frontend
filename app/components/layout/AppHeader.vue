@@ -451,8 +451,10 @@ import {
   GraduationCap,
   Heart,
   HelpCircle,
+  LifeBuoy,
   LogOut,
   Menu,
+  MessageCircle,
   Receipt,
   Repeat,
   Search,
@@ -479,6 +481,7 @@ import ThemeToggle from '~/components/layout/ThemeToggle.vue'
 import { useAppToast } from '~/composables/useAppToast'
 import { useAuth } from '~/composables/useAuth'
 import { useNotifications } from '~/composables/useNotifications'
+import { useChat } from '~/composables/useChat'
 import { formatTimeAgo } from '~/utils/dateTime'
 import { notificationStyles } from '~/utils/notificationStyles'
 import { useBodyScrollLock } from '~/composables/useBodyScrollLock'
@@ -572,6 +575,21 @@ const breadcrumbItems = computed(() => {
     ]
   }
 
+  if (path === '/chat' || path.startsWith('/chat/')) {
+    return [
+      { label: 'CourseAuraHub', to: auth.homeRoute },
+      path === '/chat' ? { label: t('Messages') } : { label: t('Messages'), to: '/chat' },
+      ...(path === '/chat/invites' ? [{ label: t('Group invites') }] : []),
+    ]
+  }
+
+  if (path.startsWith('/admin/chat/support')) {
+    return [
+      { label: 'CourseAuraHub', to: '/' },
+      path === '/admin/chat/support' ? { label: 'Support Inbox' } : { label: 'Support Inbox', to: '/admin/chat/support' },
+    ]
+  }
+
   if (path === '/admin') {
     return [
       { label: 'CourseAuraHub', to: '/' },
@@ -644,6 +662,7 @@ interface HeaderNotification {
 }
 
 const notificationCenter = useNotifications()
+const chat = useChat()
 const cart = useCart()
 const { t } = useT()
 
@@ -796,8 +815,10 @@ async function loadSearchData() {
 function syncNotificationStream() {
   if (auth.isAuthenticated) {
     notificationCenter.connect()
+    chat.connect()
   } else {
     notificationCenter.disconnect()
+    chat.disconnect()
   }
 }
 
@@ -834,6 +855,8 @@ const quickPages = [
   { name: 'Payouts', desc: t('Approve and record instructor payouts'), to: '/admin/payouts', icon: Wallet },
   { name: 'Coupons', desc: t('Create discount codes for checkout'), to: '/admin/coupons', icon: TicketPercent },
   { name: 'Referrals', desc: t('Who invited whom, and the rewards paid'), to: '/admin/referrals', icon: Users },
+  { name: t('Messages'), desc: t('Direct messages, course chats and study groups'), to: '/chat', icon: MessageCircle },
+  { name: 'Support Inbox', desc: 'Answer support conversations from learners and instructors', to: '/admin/chat/support', icon: LifeBuoy },
   { name: t('Admin Console'), desc: t('Full-page workspace for courses, learners, and platform ops'), to: '/admin', icon: ShieldAlert },
   { name: 'Notifications', desc: t('Connect Telegram and choose where updates reach you'), to: '/account/notifications', icon: Bell },
   { name: t('Account Security'), desc: t('Password, two-factor authentication, and signed-in devices'), to: '/account/security', icon: ShieldCheck },
@@ -849,6 +872,8 @@ const learnerPages = [
   { name: 'Subscription', desc: t('One plan for every course'), to: '/subscription', icon: Repeat },
   { name: 'Achievements', desc: t('Badges, streaks, and course certificates'), to: '/achievements', icon: Trophy },
   { name: t('Live Sessions'), desc: t('Live classes in your courses and a calendar link'), to: '/live-sessions', icon: Video },
+  { name: t('Messages'), desc: t('Direct messages, course chats and study groups'), to: '/chat', icon: MessageCircle },
+  { name: t('Group invites'), desc: t('Study groups you were invited to'), to: '/chat/invites', icon: Users },
   { name: 'Profile', desc: t('Your name, avatar, and public details'), to: '/account', icon: UserCog },
   { name: t('Invite Friends'), desc: t('Share your referral code and earn member card credit'), to: '/referrals', icon: Users },
   { name: 'Notifications', desc: t('Connect Telegram and choose where updates reach you'), to: '/account/notifications', icon: Bell },
