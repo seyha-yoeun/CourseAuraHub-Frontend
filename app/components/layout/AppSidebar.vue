@@ -173,7 +173,7 @@ import {
   Video,
   UserCog,
   Wallet,
-  Users,
+  Users
 } from 'lucide-vue-next'
 
 import type { Component } from 'vue'
