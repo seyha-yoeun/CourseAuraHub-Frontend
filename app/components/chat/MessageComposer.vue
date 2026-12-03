@@ -49,7 +49,11 @@
               <FileText :size="18" />
               <span class="max-w-full truncate px-1.5 text-[9.5px] font-semibold">{{ file.name }}</span>
             </div>
-            <div v-if="file.progress !== null" class="absolute inset-0 flex items-center justify-center bg-black/45" role="progressbar" :aria-label="t('Uploading {name}', { name: file.name })" :aria-valuenow="file.progress" aria-valuemin="0" aria-valuemax="100">
+            <div v-if="file.progress !== null && file.checking" class="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/55 text-white" role="status" :aria-label="t('Checking {name}', { name: file.name })">
+              <Loader2 :size="16" class="animate-spin" />
+              <span class="text-[9.5px] font-semibold">{{ t('Checking…') }}</span>
+            </div>
+            <div v-else-if="file.progress !== null" class="absolute inset-0 flex items-center justify-center bg-black/45" role="progressbar" :aria-label="t('Uploading {name}', { name: file.name })" :aria-valuenow="file.progress" aria-valuemin="0" aria-valuemax="100">
               <svg viewBox="0 0 36 36" class="size-8 -rotate-90" aria-hidden="true">
                 <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="3" />
                 <circle
@@ -319,8 +323,7 @@ import ChatEmojiPicker from '~/components/chat/ChatEmojiPicker.vue'
 import { useAppToast } from '~/composables/useAppToast'
 import { useChatDrafts } from '~/composables/useChatDrafts'
 import { stripFormatting } from '~/utils/chatText'
-import { useFileUpload } from '~/composables/useFileUpload'
-import { getErrorMessage } from '~/utils/apiError'
+import { describeUploadError, useFileUpload } from '~/composables/useFileUpload'
 import { compressImage } from '~/utils/imageCompress'
 
 const MAX_LENGTH = 4000
@@ -369,6 +372,8 @@ interface PickedFile {
   // The file the current upload sends, and a counter that lets an upload overtaken by an HD switch be ignored
   sending: File | null
   attempt: number
+  // Uploaded, and the server is checking it (virus scan)
+  checking: boolean
 }
 
 const { t } = useT()
@@ -666,6 +671,7 @@ function addFiles(picked: File[]) {
       small: null,
       sending: null,
       attempt: 0,
+      checking: false,
     })
     files.value.push(entry)
     prepare(entry)
@@ -687,16 +693,20 @@ function sendUp(entry: PickedFile) {
   entry.sending = file
   entry.id = null
   entry.progress = 0
-  upload(file, 'CHAT_ATTACHMENT', (percent) => { if (entry.attempt === attempt) entry.progress = percent })
+  entry.checking = false
+  upload(file, 'CHAT_ATTACHMENT', (percent) => { if (entry.attempt === attempt) entry.progress = percent },
+    (stage) => { if (entry.attempt === attempt) entry.checking = stage === 'checking' })
     .then((stored) => {
       if (entry.attempt !== attempt) return
       entry.id = stored.id
       entry.progress = null
+      entry.checking = false
     })
     .catch((err) => {
       if (entry.attempt !== attempt) return
       removeFile(entry.key)
-      toast.error(t('Upload failed'), getErrorMessage(err, t('The file could not be uploaded')))
+      const failure = describeUploadError(err, t)
+      toast.error(failure.title, failure.message)
     })
 }
 
@@ -879,7 +889,8 @@ async function finishRecording(send: boolean) {
     const stored = await upload(file, 'CHAT_ATTACHMENT', () => {})
     emit('send', '', [{ fileId: stored.id, durationMs }], [])
   } catch (err) {
-    toast.error(t('Voice message not sent'), getErrorMessage(err, t('The recording could not be uploaded')))
+    const failure = describeUploadError(err, t, t('The recording could not be uploaded'))
+    toast.error(failure.kind === 'failed' ? t('Voice message not sent') : failure.title, failure.message)
   } finally {
     voiceBusy.value = false
   }
