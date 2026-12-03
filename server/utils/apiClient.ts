@@ -124,8 +124,13 @@ interface BackendRequestOptions {
   optionalAuth?: boolean
   retryOn401?: boolean
   csrf?: boolean
+  // Money actions: relay the browser's Idempotency-Key, so a repeated request runs only once
+  idempotent?: boolean
   fallbackMessage?: string
 }
+
+// UUIDs and similar: anything else is dropped rather than relayed
+const IDEMPOTENCY_KEY = /^[A-Za-z0-9-]{8,100}$/
 
 const ACCESS_COOKIE = 'access_token'
 const REFRESH_COOKIE = 'refresh_token'
@@ -470,6 +475,11 @@ async function executeBackendRequest<T>(
 
   if (accessToken) {
     headers.Authorization = `Bearer ${accessToken}`
+  }
+
+  if (options.idempotent) {
+    const key = getRequestHeader(event, 'idempotency-key')
+    if (key && IDEMPOTENCY_KEY.test(key)) headers['Idempotency-Key'] = key
   }
 
   if (options.csrf) {

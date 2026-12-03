@@ -6,9 +6,12 @@ import type {
   SubscriptionPlanForm,
   SubscriptionStatus,
 } from '~/types/subscription'
+import { useIdempotencyKey } from '~/composables/useIdempotencyKey'
 
 /** All-access subscriptions: learners subscribe and enroll in any course; admins manage the plans. */
 export function useSubscription() {
+  const { withKey } = useIdempotencyKey()
+
   async function fetchPlans() {
     return await $fetch<SubscriptionPlan[]>('/api/subscription-plans')
   }
@@ -19,11 +22,14 @@ export function useSubscription() {
   }
 
   async function subscribe(planCode: string, paymentMethod: SubscriptionPaymentMethod) {
-    return await $fetch<MySubscription>('/api/me/subscription', { method: 'POST', body: { planCode, paymentMethod } })
+    const body = { planCode, paymentMethod }
+    return await withKey('POST /api/me/subscription', body, headers =>
+      $fetch<MySubscription>('/api/me/subscription', { method: 'POST', body, headers }))
   }
 
   async function payOpen() {
-    return await $fetch<MySubscription>('/api/me/subscription/pay', { method: 'POST' })
+    return await withKey('POST /api/me/subscription/pay', null, headers =>
+      $fetch<MySubscription>('/api/me/subscription/pay', { method: 'POST', headers }))
   }
 
   async function cancel() {

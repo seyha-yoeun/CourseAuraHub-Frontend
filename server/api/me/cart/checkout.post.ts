@@ -7,6 +7,7 @@ export default defineEventHandler(async (event) => {
     method: 'POST',
     body: { couponCode: body?.couponCode, paymentMethod: body?.paymentMethod },
     csrf: true,
+    idempotent: true,
     fallbackMessage: 'Unable to start checkout',
   })
 })

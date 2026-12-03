@@ -1,11 +1,15 @@
 import type { Order } from '~/types'
 import type { AccessCode, AccessCodeIssue, GiftRequest, IssuedAccessCodes, RedeemedCode, RevealedAccessCode, SentGift } from '~/types/gift'
+import { useIdempotencyKey } from '~/composables/useIdempotencyKey'
 
 /** Gifting a course, redeeming an access code, and the admin code batches. */
 export function useGifts() {
+  const { withKey } = useIdempotencyKey()
+
   /** Starts a checkout like a purchase; the recipient gets their code once it is paid. */
   async function sendGift(data: GiftRequest) {
-    return await $fetch<Order>('/api/me/gifts', { method: 'POST', body: data })
+    return await withKey('POST /api/me/gifts', data, headers =>
+      $fetch<Order>('/api/me/gifts', { method: 'POST', body: data, headers }))
   }
 
   async function fetchSentGifts() {
@@ -21,7 +25,8 @@ export function useGifts() {
   }
 
   async function issueAccessCodes(data: AccessCodeIssue) {
-    return await $fetch<IssuedAccessCodes>('/api/admin/access-codes', { method: 'POST', body: data })
+    return await withKey('POST /api/admin/access-codes', data, headers =>
+      $fetch<IssuedAccessCodes>('/api/admin/access-codes', { method: 'POST', body: data, headers }))
   }
 
   async function revokeAccessCode(id: number) {

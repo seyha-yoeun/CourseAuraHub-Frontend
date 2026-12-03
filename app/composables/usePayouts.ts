@@ -7,9 +7,12 @@ import type {
   PayoutStatus,
   RevenueShare,
 } from '~/types/payout'
+import { useIdempotencyKey } from '~/composables/useIdempotencyKey'
 
 /** Instructor earnings from course sales, the payouts that pay them, and each course's revenue share. */
 export function usePayouts() {
+  const { withKey } = useIdempotencyKey()
+
   async function fetchEarnings(status: EarningStatus | 'all', page: number, size = 20) {
     return await $fetch<EarningsPage>('/api/instructor/earnings', { query: { status, page, size } })
   }
@@ -19,7 +22,8 @@ export function usePayouts() {
   }
 
   async function requestPayout(body: PayoutRequestForm) {
-    return await $fetch<Payout>('/api/instructor/payouts', { method: 'POST', body })
+    return await withKey('POST /api/instructor/payouts', body, headers =>
+      $fetch<Payout>('/api/instructor/payouts', { method: 'POST', body, headers }))
   }
 
   async function fetchPayoutRequests(status: PayoutStatus | 'all', page: number, size = 20) {
@@ -27,7 +31,9 @@ export function usePayouts() {
   }
 
   async function approvePayout(id: number, note?: string) {
-    return await $fetch<Payout>(`/api/admin/payouts/${id}/approve`, { method: 'POST', body: { note: note || null } })
+    const url = `/api/admin/payouts/${id}/approve`
+    const body = { note: note || null }
+    return await withKey(`POST ${url}`, body, headers => $fetch<Payout>(url, { method: 'POST', body, headers }))
   }
 
   async function rejectPayout(id: number, note: string) {
@@ -35,10 +41,9 @@ export function usePayouts() {
   }
 
   async function markPayoutPaid(id: number, paymentReference?: string, note?: string) {
-    return await $fetch<Payout>(`/api/admin/payouts/${id}/mark-paid`, {
-      method: 'POST',
-      body: { paymentReference: paymentReference || null, note: note || null },
-    })
+    const url = `/api/admin/payouts/${id}/mark-paid`
+    const body = { paymentReference: paymentReference || null, note: note || null }
+    return await withKey(`POST ${url}`, body, headers => $fetch<Payout>(url, { method: 'POST', body, headers }))
   }
 
   async function fetchRevenueShare(slug: string) {
