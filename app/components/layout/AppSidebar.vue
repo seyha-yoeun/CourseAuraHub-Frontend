@@ -138,6 +138,7 @@
 
 <script setup lang="ts">
 import {
+  Activity,
   ChevronDown,
   PanelLeft,
   LayoutDashboard,
@@ -331,6 +332,7 @@ const navSections = computed<{ label: string, items: NavItem[] }[]>(() => {
     {
       label: 'System',
       items: [
+        { to: '/admin/system', label: 'System Status', icon: Activity },
         { to: '/settings', label: 'Settings', icon: Settings },
         { to: '/admin', label: 'Admin Console', icon: ShieldAlert },
         { to: '/admin/audit-log', label: 'Audit Log', icon: ScrollText },
