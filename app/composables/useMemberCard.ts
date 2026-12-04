@@ -16,9 +16,12 @@ import type {
   MemberCardTransactionPage,
   MemberCardTransactionType
 } from '~/types'
+import { useIdempotencyKey } from '~/composables/useIdempotencyKey'
 
 /** The learner's member card, plus the admin tools for reviewing applications and managing balances. */
 export function useMemberCard() {
+  const { withKey } = useIdempotencyKey()
+
   async function fetchMine() {
     return await $fetch<MemberCardOverview>('/api/me/member-card')
   }
@@ -38,7 +41,8 @@ export function useMemberCard() {
   }
 
   async function requestTopUp(form: MemberCardTopUpForm) {
-    return await $fetch<MemberCardTopUp>('/api/me/member-card/top-ups', { method: 'POST', body: form })
+    return await withKey('POST /api/me/member-card/top-ups', form, headers =>
+      $fetch<MemberCardTopUp>('/api/me/member-card/top-ups', { method: 'POST', body: form, headers }))
   }
 
   async function fetchTopUps(status: string, page = 0, size = 20) {
@@ -109,10 +113,9 @@ export function useMemberCard() {
   }
 
   async function adjustBalance(id: number, adjustment: MemberCardAdjustment) {
-    return await $fetch<MemberCardTransaction>(`/api/admin/member-cards/${id}/adjustments`, {
-      method: 'POST',
-      body: adjustment
-    })
+    const url = `/api/admin/member-cards/${id}/adjustments`
+    return await withKey(`POST ${url}`, adjustment, headers =>
+      $fetch<MemberCardTransaction>(url, { method: 'POST', body: adjustment, headers }))
   }
 
   return {

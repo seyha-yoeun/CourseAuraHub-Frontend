@@ -13,6 +13,7 @@ export default defineEventHandler(async (event) => {
       idempotencyKey: body?.idempotencyKey,
     },
     csrf: true,
+    idempotent: true,
     fallbackMessage: 'Unable to change this balance',
   })
 })

@@ -1,16 +1,18 @@
 import type { AdminRefundRequestPage, RefundEligibility, RefundRequest } from '~/types/refund'
+import { useIdempotencyKey } from '~/composables/useIdempotencyKey'
 
 /** Learners ask for their money back; admins approve or decline. Some orders refund automatically. */
 export function useRefunds() {
+  const { withKey } = useIdempotencyKey()
+
   async function fetchEligibility(orderNumber: string) {
     return await $fetch<RefundEligibility>(`/api/me/orders/${encodeURIComponent(orderNumber)}/refund-eligibility`)
   }
 
   async function requestRefund(orderNumber: string, reason: string) {
-    return await $fetch<RefundRequest>(`/api/me/orders/${encodeURIComponent(orderNumber)}/refund-request`, {
-      method: 'POST',
-      body: { reason },
-    })
+    const url = `/api/me/orders/${encodeURIComponent(orderNumber)}/refund-request`
+    const body = { reason }
+    return await withKey(`POST ${url}`, body, headers => $fetch<RefundRequest>(url, { method: 'POST', body, headers }))
   }
 
   async function fetchMine() {
