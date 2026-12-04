@@ -40,7 +40,7 @@
       <!-- Upload progress -->
       <span v-if="busy" class="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-black/55 text-white" aria-hidden="true">
         <Loader2 :size="18" class="animate-spin" />
-        <span class="text-[11px] font-semibold tabular-nums">{{ progress }}%</span>
+        <span class="text-[11px] font-semibold tabular-nums">{{ checking ? t('Checking…') : `${progress}%` }}</span>
       </span>
     </button>
 
@@ -97,8 +97,7 @@
 <script setup lang="ts">
 import { Camera, CircleDot, ImagePlus, Loader2, Trash2, Upload } from 'lucide-vue-next'
 import type { FilePurpose } from '~/types'
-import { useFileUpload } from '~/composables/useFileUpload'
-import { toApiError } from '~/utils/apiError'
+import { describeUploadError, useFileUpload } from '~/composables/useFileUpload'
 
 // Matches the backend limits for AVATAR and COURSE_THUMBNAIL (file/model/FilePurpose.java)
 const ACCEPT = 'image/jpeg,image/png,image/webp'
@@ -138,6 +137,8 @@ const { upload } = useFileUpload()
 
 const inputRef = ref<HTMLInputElement | null>(null)
 const progress = ref(0)
+// The upload is done and the server is checking the image
+const checking = ref(false)
 const dragging = ref(false)
 const error = ref('')
 const showLink = ref(false)
@@ -174,12 +175,15 @@ async function handle(file: File | undefined) {
   busy.value = true
   progress.value = 0
   try {
-    const stored = await upload(file, props.purpose, (percent) => { progress.value = percent })
+    const stored = await upload(file, props.purpose, (percent) => { progress.value = percent },
+      (stage) => { checking.value = stage === 'checking' })
     emit('update:modelValue', stored.url)
   } catch (err) {
-    error.value = toApiError(err, t('The image could not be uploaded. Please try again.')).message
+    const failure = describeUploadError(err, t, t('The image could not be uploaded. Please try again.'))
+    error.value = failure.kind === 'failed' ? failure.message : `${failure.title}: ${failure.message}`
   } finally {
     busy.value = false
+    checking.value = false
     if (localPreview.value) URL.revokeObjectURL(localPreview.value)
     localPreview.value = null
   }

@@ -9,7 +9,7 @@
     >
       <Loader2 v-if="busy" :size="14" class="animate-spin" />
       <Upload v-else :size="14" />
-      {{ busy ? t('Uploading {percent}%', { percent: progress }) : t(label) }}
+      {{ checking ? t('Checking file…') : busy ? t('Uploading {percent}%', { percent: progress }) : t(label) }}
     </button>
     <span v-if="hint" class="text-[11px] text-white/40 light:text-slate-500">{{ t(hint) }}</span>
   </div>
@@ -19,9 +19,8 @@
 import { Loader2, Upload } from 'lucide-vue-next'
 import type { FilePurpose, StoredFile } from '~/types'
 import { useAppToast } from '~/composables/useAppToast'
-import { useFileUpload } from '~/composables/useFileUpload'
+import { describeUploadError, useFileUpload } from '~/composables/useFileUpload'
 import { useT } from '~/composables/useT'
-import { toApiError } from '~/utils/apiError'
 
 const props = withDefaults(defineProps<{
   purpose: FilePurpose
@@ -46,6 +45,8 @@ const toast = useAppToast()
 
 const inputRef = ref<HTMLInputElement | null>(null)
 const progress = ref(0)
+// The upload is done and the server is checking the file (a virus scan can take a few seconds)
+const checking = ref(false)
 
 async function handleFile(event: Event) {
   const input = event.target as HTMLInputElement
@@ -57,13 +58,16 @@ async function handleFile(event: Event) {
   busy.value = true
   progress.value = 0
   try {
-    const stored = await upload(file, props.purpose, (percent) => { progress.value = percent })
+    const stored = await upload(file, props.purpose, (percent) => { progress.value = percent },
+      (stage) => { checking.value = stage === 'checking' })
     emit('uploaded', stored)
     toast.success(t('File uploaded'), t('Save to keep this change.'))
   } catch (err) {
-    toast.error(t('Upload failed'), toApiError(err, t('The file could not be uploaded')).message)
+    const failure = describeUploadError(err, t)
+    toast.error(failure.title, failure.message)
   } finally {
     busy.value = false
+    checking.value = false
   }
 }
 </script>
