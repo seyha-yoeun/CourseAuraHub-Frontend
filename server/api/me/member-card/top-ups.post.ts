@@ -5,6 +5,7 @@ export default defineEventHandler(async (event) => {
     method: 'POST',
     body: { amount: body?.amount, note: body?.note, receiptUrl: body?.receiptUrl, receiptName: body?.receiptName },
     csrf: true,
+    idempotent: true,
     fallbackMessage: 'Unable to send your request',
   })
 })

@@ -6,6 +6,7 @@ export default defineEventHandler(async (event) => {
     method: 'POST',
     body,
     csrf: true,
+    idempotent: true,
     fallbackMessage: 'Unable to mark the payout paid',
   })
 })

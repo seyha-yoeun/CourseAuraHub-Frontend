@@ -1,8 +1,11 @@
 import type { AdminOrderPage, CouponPreview, Order, PaymentMethod } from '~/types'
 import { downloadFile } from '~/utils/download'
+import { useIdempotencyKey } from '~/composables/useIdempotencyKey'
 
 /** Learner checkout and order history, plus the admin order list. */
 export function useOrders() {
+  const { withKey } = useIdempotencyKey()
+
   async function fetchMyOrders() {
     return await $fetch<Order[]>('/api/me/orders')
   }
@@ -17,7 +20,9 @@ export function useOrders() {
 
   // Buys one course on its own, leaving anything else in the cart alone
   async function checkoutCourse(courseSlug: string, couponCode?: string, paymentMethod?: PaymentMethod) {
-    return await $fetch<Order>('/api/me/orders', { method: 'POST', body: { courseSlug, couponCode, paymentMethod } })
+    const body = { courseSlug, couponCode, paymentMethod }
+    return await withKey('POST /api/me/orders', body, headers =>
+      $fetch<Order>('/api/me/orders', { method: 'POST', body, headers }))
   }
 
   async function previewCourseCoupon(courseSlug: string, code: string) {
@@ -29,7 +34,8 @@ export function useOrders() {
   }
 
   async function refundOrder(orderNumber: string) {
-    return await $fetch<Order>(`/api/admin/orders/${encodeURIComponent(orderNumber)}/refund`, { method: 'POST' })
+    const url = `/api/admin/orders/${encodeURIComponent(orderNumber)}/refund`
+    return await withKey(`POST ${url}`, null, headers => $fetch<Order>(url, { method: 'POST', headers }))
   }
 
   /** PDF receipt for a paid or refunded order; admins can download anyone's. */

@@ -1,7 +1,9 @@
 import type { Cart, CartCouponPreview, CheckoutResult, PaymentMethod } from '~/types'
+import { useIdempotencyKey } from '~/composables/useIdempotencyKey'
 
 /** The learner's cart. One copy per app, so the header count follows every change. */
 export function useCart() {
+  const { withKey } = useIdempotencyKey()
   const cart = useState<Cart | null>('cart', () => null)
   const count = computed(() => cart.value?.items.length ?? 0)
 
@@ -31,7 +33,9 @@ export function useCart() {
   }
 
   async function checkout(couponCode?: string, paymentMethod?: PaymentMethod) {
-    return await $fetch<CheckoutResult>('/api/me/cart/checkout', { method: 'POST', body: { couponCode, paymentMethod } })
+    const body = { couponCode, paymentMethod }
+    return await withKey('POST /api/me/cart/checkout', body, headers =>
+      $fetch<CheckoutResult>('/api/me/cart/checkout', { method: 'POST', body, headers }))
   }
 
   return { cart, count, refresh, clear, add, remove, contains, previewCoupon, checkout }

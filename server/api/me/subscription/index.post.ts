@@ -5,6 +5,7 @@ export default defineEventHandler(async (event) => {
     method: 'POST',
     body,
     csrf: true,
+    idempotent: true,
     fallbackMessage: 'Unable to start your subscription',
   })
 })

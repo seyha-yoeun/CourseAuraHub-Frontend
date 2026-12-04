@@ -10,6 +10,7 @@ export default defineEventHandler(async (event) => {
   return await backendRequest<Order>(event, `/admin/orders/${encodeURIComponent(orderNumber)}/refund`, {
     method: 'POST',
     csrf: true,
+    idempotent: true,
     fallbackMessage: 'Unable to refund this order',
   })
 })
