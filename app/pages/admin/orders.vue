@@ -136,6 +136,7 @@ const statusOptions = [
   { value: 'PAID', label: t('Paid') },
   { value: 'FAILED', label: t('Failed') },
   { value: 'CANCELLED', label: t('Cancelled') },
+  { value: 'EXPIRED', label: t('Expired') },
   { value: 'REFUNDED', label: t('Refunded') }
 ]
 

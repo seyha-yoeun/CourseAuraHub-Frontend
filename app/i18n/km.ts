@@ -3044,4 +3044,8 @@ export const km: Record<string, string> = {
   'It goes out again in a moment. The order should not change.': 'វានឹងត្រូវបានផ្ញើម្ដងទៀតក្នុងពេលបន្តិចទៀត។ ការបញ្ជាទិញមិនគួរផ្លាស់ប្ដូរទេ។',
   'Unable to send the webhook again': 'មិនអាចផ្ញើ webhook ម្ដងទៀតបានទេ',
   'Refresh': 'ផ្ទុកឡើងវិញ',
+  // Checkout expiry
+  'Pay within {count} min, or the checkout expires': 'សូមទូទាត់ក្នុងរយៈពេល {count} នាទី បើមិនដូច្នោះទេការទូទាត់នឹងផុតកំណត់',
+  'Not paid in time, so this checkout expired. Nothing was charged.': 'មិនបានទូទាត់ទាន់ពេល ដូច្នេះការទូទាត់នេះបានផុតកំណត់។ គ្មានប្រាក់ត្រូវបានកាត់ទេ។',
+  'Buy again': 'ទិញម្ដងទៀត',
 }
