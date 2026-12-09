@@ -44,6 +44,10 @@
         <div class="border-b border-white/8 px-5 py-4 light:border-slate-200">
           <h2 id="channels-title" class="text-[15px] font-semibold text-slate-50 light:text-slate-900">{{ t('Where you get notified') }}</h2>
           <p class="mt-0.5 text-[13px] text-white/50 light:text-slate-500">{{ t('Your inbox always has everything. Add other places to hear about it sooner.') }}</p>
+          <p class="mt-1.5 inline-flex items-center gap-1.5 text-xs text-white/45 light:text-slate-500">
+            <Languages :size="13" aria-hidden="true" />
+            {{ t('Emails and messages come in the language you use in the app: {language}.', { language: locale === 'km' ? 'ខ្មែរ' : 'English' }) }}
+          </p>
         </div>
 
         <div class="divide-y divide-white/8 light:divide-slate-200">
@@ -87,7 +91,7 @@
 </template>
 
 <script setup lang="ts">
-import { AlarmClock, Bell, Inbox, SlidersHorizontal } from 'lucide-vue-next'
+import { AlarmClock, Bell, Inbox, Languages, SlidersHorizontal } from 'lucide-vue-next'
 import TelegramCard from '~/components/account/TelegramCard.vue'
 import PushNotificationsCard from '~/components/account/PushNotificationsCard.vue'
 import NotificationInbox from '~/components/notifications/NotificationInbox.vue'
@@ -98,7 +102,7 @@ import { useNotifications } from '~/composables/useNotifications'
 import { getErrorMessage } from '~/utils/apiError'
 import { pageSubtitle, pageTitle } from '~/utils/ui'
 
-const { t } = useT()
+const { t, locale } = useT()
 const route = useRoute()
 const router = useRouter()
 const toast = useAppToast()

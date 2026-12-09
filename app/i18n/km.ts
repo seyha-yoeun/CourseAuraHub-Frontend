@@ -3050,4 +3050,6 @@ export const km: Record<string, string> = {
   'Other Devices Signed Out': 'បានចាកចេញពីឧបករណ៍ផ្សេងទៀត',
   '{count} other devices can no longer access your account.': 'ឧបករណ៍ {count} ផ្សេងទៀតមិនអាចចូលគណនីរបស់អ្នកបានទៀតទេ។',
   'Unable to sign out your other devices': 'មិនអាចចាកចេញពីឧបករណ៍ផ្សេងទៀតរបស់អ្នកបានទេ',
+  // Emails and notifications language
+  'Emails and messages come in the language you use in the app: {language}.': 'អ៊ីមែល និងសារនានានឹងផ្ញើជាភាសាដែលអ្នកប្រើក្នុងកម្មវិធី៖ {language}។',
 }
