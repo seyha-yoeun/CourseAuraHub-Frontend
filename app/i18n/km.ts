@@ -3044,4 +3044,10 @@ export const km: Record<string, string> = {
   'It goes out again in a moment. The order should not change.': 'វានឹងត្រូវបានផ្ញើម្ដងទៀតក្នុងពេលបន្តិចទៀត។ ការបញ្ជាទិញមិនគួរផ្លាស់ប្ដូរទេ។',
   'Unable to send the webhook again': 'មិនអាចផ្ញើ webhook ម្ដងទៀតបានទេ',
   'Refresh': 'ផ្ទុកឡើងវិញ',
+  // Signed-in devices
+  'Keep this device signed in and sign out the other {count}.': 'រក្សាឧបករណ៍នេះឱ្យនៅតែចូល ហើយចាកចេញពីឧបករណ៍ {count} ផ្សេងទៀត។',
+  'Sign Out Other Devices': 'ចាកចេញពីឧបករណ៍ផ្សេងទៀត',
+  'Other Devices Signed Out': 'បានចាកចេញពីឧបករណ៍ផ្សេងទៀត',
+  '{count} other devices can no longer access your account.': 'ឧបករណ៍ {count} ផ្សេងទៀតមិនអាចចូលគណនីរបស់អ្នកបានទៀតទេ។',
+  'Unable to sign out your other devices': 'មិនអាចចាកចេញពីឧបករណ៍ផ្សេងទៀតរបស់អ្នកបានទេ',
 }
