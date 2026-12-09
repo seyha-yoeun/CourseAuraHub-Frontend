@@ -140,6 +140,7 @@
 import {
   Activity,
   ChevronDown,
+  FlaskConical,
   PanelLeft,
   LayoutDashboard,
   BookOpen,
@@ -334,6 +335,7 @@ const navSections = computed<{ label: string, items: NavItem[] }[]>(() => {
       label: 'System',
       items: [
         { to: '/admin/system', label: 'System Status', icon: Activity },
+        { to: '/admin/payment-sandbox', label: 'Payment Sandbox', icon: FlaskConical },
         { to: '/settings', label: 'Settings', icon: Settings },
         { to: '/admin', label: 'Admin Console', icon: ShieldAlert },
         { to: '/admin/audit-log', label: 'Audit Log', icon: ScrollText },
