@@ -1,4 +1,4 @@
-import type { AdminQuiz, Quiz, QuizAttemptGrant, QuizFormData, QuizResult } from '~/types'
+import type { AdminQuiz, Quiz, QuizAttemptGrant, QuizFormData, QuizPracticeResult, QuizPracticeRound, QuizResult } from '~/types'
 
 export function useQuiz() {
   async function fetchQuiz(lessonId: number) {
@@ -12,6 +12,21 @@ export function useQuiz() {
 
   async function submitQuiz(lessonId: number, answers: Record<number, number>) {
     return await $fetch<QuizResult>(`/api/me/lessons/${lessonId}/quiz/attempts`, { method: 'POST', body: { answers } })
+  }
+
+  /** An ungraded round drawn at random; count defaults to the quiz's questions per attempt, or all. */
+  async function practiceRound(lessonId: number, count?: number) {
+    return await $fetch<QuizPracticeRound>(`/api/me/lessons/${lessonId}/quiz/practice`, {
+      query: count ? { count } : undefined,
+    })
+  }
+
+  /** Says which practice answers were right; never counts as an attempt. */
+  async function checkPractice(lessonId: number, answers: Record<number, number>) {
+    return await $fetch<QuizPracticeResult>(`/api/me/lessons/${lessonId}/quiz/practice/answers`, {
+      method: 'POST',
+      body: { answers },
+    })
   }
 
   async function fetchAdminQuiz(lessonId: number) {
@@ -30,5 +45,5 @@ export function useQuiz() {
     })
   }
 
-  return { fetchQuiz, startQuiz, submitQuiz, fetchAdminQuiz, saveQuiz, grantAttempts }
+  return { fetchQuiz, startQuiz, submitQuiz, practiceRound, checkPractice, fetchAdminQuiz, saveQuiz, grantAttempts }
 }

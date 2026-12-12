@@ -5,6 +5,8 @@
     {{ loadError }}
   </p>
 
+  <QuizPractice v-else-if="practising" :lesson-id="lessonId" @close="practising = false" />
+
   <!-- Timed, pooled or shuffled quizzes draw their questions when the learner starts -->
   <section v-else-if="quiz && showStartScreen" class="rounded-[20px] border border-white/10 bg-white/5 p-5 sm:p-6 light:border-slate-200 light:bg-white">
     <h2 class="flex items-center gap-2 text-base font-bold text-slate-100 light:text-slate-900">
@@ -17,15 +19,21 @@
       <li v-if="quiz.rules?.shuffle">{{ t('Questions and answers are shuffled for each attempt') }}</li>
       <li v-if="attemptsRemaining !== null">{{ t('{count} attempts left', { count: attemptsRemaining }) }}</li>
       <li v-if="quiz.bestScore !== null">{{ t('Best score {score}%', { score: quiz.bestScore }) }}</li>
+      <li v-if="quiz.rules?.practice === 'after_pass' && !quiz.passed">{{ t('Pass it once to unlock unlimited practice rounds') }}</li>
     </ul>
     <p v-if="blockedReason" class="mt-4 rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-300 light:border-amber-200 light:bg-amber-50 light:text-amber-700">
       {{ blockedReason }}
     </p>
-    <button v-else type="button" class="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-brand-500/40 bg-brand-500 px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60" :disabled="starting" @click="start">
-      <Loader2 v-if="starting" :size="14" class="animate-spin" />
-      <PlayCircle v-else :size="14" />
-      {{ quiz.attempts ? t('Start a new attempt') : t('Start quiz') }}
-    </button>
+    <div v-if="!blockedReason || canPractise" class="mt-4 flex flex-wrap items-center gap-2">
+      <button v-if="!blockedReason" type="button" class="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-brand-500/40 bg-brand-500 px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60" :disabled="starting" @click="start">
+        <Loader2 v-if="starting" :size="14" class="animate-spin" />
+        <PlayCircle v-else :size="14" />
+        {{ quiz.attempts ? t('Start a new attempt') : t('Start quiz') }}
+      </button>
+      <button v-if="canPractise" type="button" :class="practiceButtonClass" @click="practising = true">
+        <Dumbbell :size="14" /> {{ t('Practice round') }}
+      </button>
+    </div>
   </section>
 
   <section v-else-if="quiz?.questions.length" class="rounded-[20px] border border-white/10 bg-white/5 p-5 sm:p-6 light:border-slate-200 light:bg-white">
@@ -105,32 +113,38 @@
       <p class="text-xs text-white/45 light:text-slate-500">
         {{ t('{answered} of {total} answered', { answered: answeredCount, total: quiz.questions.length }) }}
       </p>
-      <p v-if="result && blockedReason" class="text-xs text-amber-300 light:text-amber-700">{{ blockedReason }}</p>
-      <button
-        v-else-if="result"
-        type="button"
-        class="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-white/75 hover:text-white light:border-slate-200 light:bg-slate-100 light:text-slate-700"
-        @click="retake"
-      >
-        <RotateCcw :size="14" /> {{ t('Try again') }}
-      </button>
-      <button
-        v-else
-        type="button"
-        class="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-brand-500/40 bg-brand-500 px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
-        :disabled="submitting || (!timed && answeredCount < quiz.questions.length)"
-        @click="submit"
-      >
-        <Loader2 v-if="submitting" :size="14" class="animate-spin" />
-        {{ t('Submit answers') }}
-      </button>
+      <div class="flex flex-wrap items-center gap-2">
+        <button v-if="canPractise" type="button" :class="practiceButtonClass" @click="practising = true">
+          <Dumbbell :size="14" /> {{ t('Practice round') }}
+        </button>
+        <p v-if="result && blockedReason" class="text-xs text-amber-300 light:text-amber-700">{{ blockedReason }}</p>
+        <button
+          v-else-if="result"
+          type="button"
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-white/75 hover:text-white light:border-slate-200 light:bg-slate-100 light:text-slate-700"
+          @click="retake"
+        >
+          <RotateCcw :size="14" /> {{ t('Try again') }}
+        </button>
+        <button
+          v-else
+          type="button"
+          class="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-brand-500/40 bg-brand-500 px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+          :disabled="submitting || (!timed && answeredCount < quiz.questions.length)"
+          @click="submit"
+        >
+          <Loader2 v-if="submitting" :size="14" class="animate-spin" />
+          {{ t('Submit answers') }}
+        </button>
+      </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { HelpCircle, Loader2, PlayCircle, RotateCcw, Timer } from 'lucide-vue-next'
+import { Dumbbell, HelpCircle, Loader2, PlayCircle, RotateCcw, Timer } from 'lucide-vue-next'
 import type { LessonProgressResult, Quiz, QuizResult } from '~/types'
+import QuizPractice from '~/components/learning/QuizPractice.vue'
 import { useAppToast } from '~/composables/useAppToast'
 import { useQuiz } from '~/composables/useQuiz'
 import { getErrorMessage } from '~/utils/apiError'
@@ -160,8 +174,15 @@ const attemptsRemaining = ref<number | null>(null)
 const nextAttemptAt = ref<string | null>(null)
 const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | null = null
+// Ungraded practice rounds, shown in place of the quiz while open
+const practising = ref(false)
+const practiceAvailable = ref(false)
+const practiceButtonClass = 'inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-white/75 hover:text-white light:border-slate-200 light:bg-slate-100 light:text-slate-700'
 
 const showStartScreen = computed(() => Boolean(quiz.value?.startRequired && !quiz.value.questions.length && !result.value))
+// The server refuses practice beside a started attempt that hasn't been handed in
+const attemptInProgress = computed(() => Boolean(quiz.value?.startRequired && quiz.value.questions.length && !result.value))
+const canPractise = computed(() => practiceAvailable.value && !attemptInProgress.value)
 const timed = computed(() => Boolean(quiz.value?.expiresAt))
 const secondsLeft = computed(() => {
   const deadline = quiz.value?.expiresAt
@@ -180,6 +201,8 @@ const blockedReason = computed(() => {
 function applyLimits(value: Quiz) {
   attemptsRemaining.value = value.attemptsRemaining ?? null
   nextAttemptAt.value = value.nextAttemptAt ?? null
+  // Passing can open practice, so this follows each refresh too
+  practiceAvailable.value = value.practiceAvailable ?? false
 }
 
 function formatCountdown(total: number) {

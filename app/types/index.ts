@@ -380,6 +380,34 @@ export interface QuizRules {
   timeLimitMinutes: number | null
   questionsPerAttempt: number | null
   shuffle: boolean
+  /** When learners may take ungraded practice rounds */
+  practice?: QuizPracticeSetting
+}
+
+/** off: never; after_pass: once passed (answers shown); always: from the start, answers shown once passed */
+export type QuizPracticeSetting = 'off' | 'after_pass' | 'always'
+
+/** An ungraded round of questions drawn at random; nothing is recorded */
+export interface QuizPracticeRound {
+  lessonId: number
+  questions: Quiz['questions']
+  poolSize: number
+  /** Whether checking this round shows the correct answers (only once the quiz is passed) */
+  revealsAnswers: boolean
+}
+
+export interface QuizPracticeResult {
+  scorePercent: number
+  correctCount: number
+  totalCount: number
+  revealsAnswers: boolean
+  questions: {
+    questionId: number
+    chosenOptionId: number | null
+    correct: boolean
+    correctOptionId: number | null
+    explanation: string | null
+  }[]
 }
 
 export interface Quiz {
@@ -402,6 +430,8 @@ export interface Quiz {
   startRequired?: boolean
   /** Deadline of the attempt in progress */
   expiresAt?: string | null
+  /** Whether this learner may take practice rounds now */
+  practiceAvailable?: boolean
 }
 
 export interface QuizResult {
@@ -444,6 +474,7 @@ export interface QuizFormData {
   timeLimitMinutes?: number | null
   questionsPerAttempt?: number | null
   shuffle?: boolean
+  practice?: QuizPracticeSetting
 }
 
 export interface QuizAttemptGrant {

@@ -19,6 +19,7 @@ export default defineEventHandler(async (event) => {
       timeLimitMinutes: body?.timeLimitMinutes,
       questionsPerAttempt: body?.questionsPerAttempt,
       shuffle: body?.shuffle,
+      practice: body?.practice,
     },
     csrf: true,
     fallbackMessage: 'Unable to save this quiz',

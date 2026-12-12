@@ -48,6 +48,14 @@
               <p class="col-span-2 m-0 text-[11px] text-white/40 sm:col-span-4 light:text-slate-500">
                 {{ t('Timed, pooled and shuffled quizzes are started by the learner, and an attempt left to run out counts as failed.') }}
               </p>
+              <label class="col-span-2 flex flex-col gap-1.5 sm:col-span-4">
+                <span class="text-[11px] font-semibold tracking-wider text-white/60 uppercase light:text-slate-600">{{ t('Practice mode') }}</span>
+                <select v-model="rules.practice" :class="inputClass" class="cursor-pointer">
+                  <option value="after_pass">{{ t('After passing: unlimited ungraded rounds, with answers') }}</option>
+                  <option value="always">{{ t('Any time: practise before passing; answers show once passed') }}</option>
+                  <option value="off">{{ t('Off') }}</option>
+                </select>
+              </label>
             </fieldset>
 
             <div v-for="(question, questionIndex) in questions" :key="question.key" class="flex flex-col gap-3 rounded-xl border border-white/8 bg-white/3 p-4 light:border-slate-200 light:bg-slate-50">
@@ -167,7 +175,8 @@ const rules = reactive({
   retryCooldownMinutes: '' as number | string,
   timeLimitMinutes: '' as number | string,
   questionsPerAttempt: '' as number | string,
-  shuffle: false
+  shuffle: false,
+  practice: 'after_pass' as QuizPracticeSetting
 })
 
 function optionalNumber(value: number | string) {
@@ -231,6 +240,7 @@ watch(() => props.isOpen, async (open) => {
     rules.timeLimitMinutes = quiz.rules?.timeLimitMinutes ?? ''
     rules.questionsPerAttempt = quiz.rules?.questionsPerAttempt ?? ''
     rules.shuffle = quiz.rules?.shuffle ?? false
+    rules.practice = quiz.rules?.practice ?? 'after_pass'
     questions.value = quiz.questions.map((question) => {
       const options = question.options.map(option => ({ ...newOption(option.text), correct: option.correct }))
       return {
@@ -271,7 +281,8 @@ async function save() {
       retryCooldownMinutes: optionalNumber(rules.retryCooldownMinutes),
       timeLimitMinutes: optionalNumber(rules.timeLimitMinutes),
       questionsPerAttempt: optionalNumber(rules.questionsPerAttempt),
-      shuffle: rules.shuffle
+      shuffle: rules.shuffle,
+      practice: rules.practice
     })
     toast.success(t('Quiz Saved'), t('Learners must now pass it to complete this lesson.'))
     emit('close')
