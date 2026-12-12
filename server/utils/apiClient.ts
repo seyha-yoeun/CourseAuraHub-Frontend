@@ -66,6 +66,11 @@ export interface BackendSession {
   expiresAt: string
   ipAddress: string | null
   userAgent: string | null
+  // Read from the user agent by the backend, e.g. "Chrome on Windows"
+  device?: string
+  deviceType?: 'desktop' | 'mobile' | 'tablet' | 'unknown'
+  // "City, Country" when the backend has a GeoIP database
+  location?: string | null
   rememberMe: boolean
   current: boolean
 }
@@ -140,11 +145,16 @@ const REMEMBER_COOKIE = 'remember_me'
 // HttpOnly cookie that the browser only sends to `/api/v1/auth/mfa/*` (see server/api/v1).
 const MFA_CHALLENGE_COOKIE = 'mfa_challenge'
 const MFA_CHALLENGE_PATH = '/api/v1/auth/mfa'
+// A random id per browser that outlives sign-outs, so the backend can tell a known device from a new one
+const DEVICE_COOKIE = 'device_id'
+const DEVICE_ID = /^[A-Za-z0-9-]{16,64}$/
 
 const ACCESS_TOKEN_MAX_AGE = 15 * 60
 const REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60
 const REMEMBER_ME_MAX_AGE = 30 * 24 * 60 * 60
 const CSRF_TOKEN_MAX_AGE = 30 * 24 * 60 * 60
+// Browsers keep a cookie at most 400 days
+const DEVICE_COOKIE_MAX_AGE = 400 * 24 * 60 * 60
 
 const refreshRequests = new Map<string, Promise<BackendAuthData>>()
 
@@ -272,8 +282,22 @@ function getClientHeaders(event: H3Event): Record<string, string> {
 
   if (userAgent) headers['User-Agent'] = userAgent
   if (clientIp) headers['X-Forwarded-For'] = clientIp
+  const deviceId = getCookie(event, DEVICE_COOKIE)
+  if (deviceId && DEVICE_ID.test(deviceId)) headers['X-Device-Id'] = deviceId
 
   return headers
+}
+
+/**
+ * Gives a signed-in browser its device id, or keeps the one it has for another 400 days. Set only once someone
+ * signs in, so visitors who never do get no cookie; a browser's first sign-in is judged by browser and address.
+ */
+function keepDeviceCookie(event: H3Event) {
+  const current = getCookie(event, DEVICE_COOKIE)
+  setCookie(event, DEVICE_COOKIE, current && DEVICE_ID.test(current) ? current : crypto.randomUUID(), {
+    ...getCookieOptions(event),
+    maxAge: DEVICE_COOKIE_MAX_AGE,
+  })
 }
 
 export function setSessionCookies(event: H3Event, data: BackendAuthData, rememberMe?: boolean) {
@@ -300,6 +324,8 @@ export function setSessionCookies(event: H3Event, data: BackendAuthData, remembe
     ...getCookieOptions(event),
     maxAge: refreshMaxAge,
   })
+
+  keepDeviceCookie(event)
 }
 
 export function clearSessionCookies(event: H3Event) {
