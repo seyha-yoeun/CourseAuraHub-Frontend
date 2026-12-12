@@ -72,6 +72,7 @@ const orderStatusOptions = [
   { value: 'PENDING', label: t('Pending') },
   { value: 'FAILED', label: t('Failed') },
   { value: 'CANCELLED', label: t('Cancelled') },
+  { value: 'EXPIRED', label: t('Expired') },
 ]
 
 const exportsList: { name: AdminExport, title: string, description: string, icon: Component }[] = [

@@ -134,7 +134,8 @@ export interface CouponPreview {
   finalAmount: number
 }
 
-export type OrderStatus = 'PENDING' | 'PAID' | 'FAILED' | 'CANCELLED' | 'REFUNDED'
+// EXPIRED: left unpaid past its checkout window (30 minutes by default)
+export type OrderStatus = 'PENDING' | 'PAID' | 'FAILED' | 'CANCELLED' | 'REFUNDED' | 'EXPIRED'
 
 export interface Order {
   orderNumber: string
@@ -154,6 +155,8 @@ export interface Order {
   createdAt: string
   paidAt: string | null
   refundedAt: string | null
+  // When a pending checkout expires; null once it isn't pending
+  expiresAt?: string | null
 }
 
 export interface AdminOrder {
