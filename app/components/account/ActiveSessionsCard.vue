@@ -36,7 +36,7 @@
         class="flex items-center gap-3 rounded-xl border border-white/5 bg-white/2 p-3 light:border-slate-200 light:bg-slate-50"
       >
         <div class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/8 bg-white/4 text-white/60 light:border-slate-200 light:bg-white light:text-slate-500">
-          <component :is="describe(session).mobile ? Smartphone : Monitor" :size="18" />
+          <component :is="describe(session).icon" :size="18" />
         </div>
 
         <div class="min-w-0 flex-1">
@@ -52,6 +52,7 @@
             >{{ t('Remembered') }}</span>
           </div>
           <p class="mt-0.5 truncate text-[11px] text-white/40 light:text-slate-500">
+            <span v-if="session.location" class="inline-flex items-center gap-0.5 align-bottom"><MapPin :size="11" />{{ session.location }} · </span>
             <span v-if="session.ipAddress">{{ session.ipAddress }} · </span>
             <span>{{ t('Active {time}', { time: formatRelative(session.lastUsedAt || session.createdAt) }) }}</span>
             <span> · {{ t('Signed in {date}', { date: formatDate(session.createdAt) }) }}</span>
@@ -75,6 +76,24 @@
         {{ t('No active sessions found.') }}
       </li>
     </ul>
+
+    <!-- Sign out the other devices, keeping this one -->
+    <div
+      v-if="otherCount > 0"
+      class="mt-5 flex flex-col gap-3 border-t border-white/6 pt-4 sm:flex-row sm:items-center sm:justify-between light:border-slate-200"
+    >
+      <p class="text-[12px] text-white/45 light:text-slate-500">{{ t('Keep this device signed in and sign out the other {count}.', { count: otherCount }) }}</p>
+      <button
+        type="button"
+        class="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-[13px] font-semibold text-white/80 transition-all enabled:hover:border-rose-500/30 enabled:hover:bg-rose-500/10 enabled:hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-50 light:border-slate-200 light:bg-white light:text-slate-700 light:enabled:hover:border-rose-200 light:enabled:hover:bg-rose-50 light:enabled:hover:text-rose-700"
+        :disabled="revokingOthers"
+        @click="revokeOthers"
+      >
+        <Loader2 v-if="revokingOthers" :size="15" class="animate-spin" />
+        <LogOut v-else :size="15" />
+        <span>{{ t('Sign Out Other Devices') }}</span>
+      </button>
+    </div>
 
     <!-- Sign out everywhere -->
     <div class="mt-5 flex flex-col gap-3 border-t border-white/6 pt-4 sm:flex-row sm:items-center sm:justify-between light:border-slate-200">
@@ -111,10 +130,12 @@
 import {
   Loader2,
   LogOut,
+  MapPin,
   Monitor,
   MonitorSmartphone,
   RefreshCw,
   Smartphone,
+  Tablet,
 } from 'lucide-vue-next'
 import { useAppToast } from '~/composables/useAppToast'
 import { useAuth } from '~/composables/useAuth'
@@ -129,6 +150,10 @@ interface AuthSession {
   expiresAt: string
   ipAddress: string | null
   userAgent: string | null
+  // From the backend: "Chrome on Windows", the kind of device, and "City, Country" when known
+  device?: string
+  deviceType?: 'desktop' | 'mobile' | 'tablet' | 'unknown'
+  location?: string | null
   rememberMe: boolean
   current: boolean
 }
@@ -141,6 +166,8 @@ const pending = ref(false)
 const error = ref('')
 const revoking = ref('')
 const confirmingLogoutAll = ref(false)
+const revokingOthers = ref(false)
+const otherCount = computed(() => sessions.value.filter(session => !session.current).length)
 
 const sortedSessions = computed(() => [...sessions.value].sort((a, b) => {
   if (a.current !== b.current) return a.current ? -1 : 1
@@ -183,11 +210,15 @@ function describe(session: AuthSession) {
           : /Linux/.test(agent) ? 'Linux'
             : ''
 
-  const label = browser && os ? `${browser} on ${os}` : browser || os || t('Unknown device')
+  // The backend's reading of the user agent wins; ours covers an older backend
+  const fallback = browser && os ? `${browser} on ${os}` : browser || os || 'Unknown device'
+  const label = session.device || fallback
+  const type = session.deviceType
+    || (/iPad|Tablet/.test(agent) ? 'tablet' : /Mobi|iPhone|Android/.test(agent) ? 'mobile' : 'desktop')
 
   return {
-    label,
-    mobile: /Mobi|iPhone|iPad|Android/.test(agent),
+    label: label === 'Unknown device' ? t('Unknown device') : label,
+    icon: type === 'tablet' ? Tablet : type === 'mobile' ? Smartphone : Monitor,
   }
 }
 
@@ -219,6 +250,24 @@ async function revokeSession(session: AuthSession) {
     error.value = toApiError(revokeError, t('Unable to sign out that device')).message
   } finally {
     revoking.value = ''
+  }
+}
+
+async function revokeOthers() {
+  revokingOthers.value = true
+  error.value = ''
+
+  try {
+    const { revoked } = await $fetch<{ revoked: number }>('/api/auth/sessions/revoke-others', {
+      method: 'POST',
+      credentials: 'include',
+    })
+    sessions.value = sessions.value.filter(item => item.current)
+    success(t('Other Devices Signed Out'), t('{count} other devices can no longer access your account.', { count: revoked }))
+  } catch (revokeError) {
+    error.value = toApiError(revokeError, t('Unable to sign out your other devices')).message
+  } finally {
+    revokingOthers.value = false
   }
 }
 

@@ -3048,4 +3048,10 @@ export const km: Record<string, string> = {
   'Pay within {count} min, or the checkout expires': 'សូមទូទាត់ក្នុងរយៈពេល {count} នាទី បើមិនដូច្នោះទេការទូទាត់នឹងផុតកំណត់',
   'Not paid in time, so this checkout expired. Nothing was charged.': 'មិនបានទូទាត់ទាន់ពេល ដូច្នេះការទូទាត់នេះបានផុតកំណត់។ គ្មានប្រាក់ត្រូវបានកាត់ទេ។',
   'Buy again': 'ទិញម្ដងទៀត',
+  // Signed-in devices
+  'Keep this device signed in and sign out the other {count}.': 'រក្សាឧបករណ៍នេះឱ្យនៅតែចូល ហើយចាកចេញពីឧបករណ៍ {count} ផ្សេងទៀត។',
+  'Sign Out Other Devices': 'ចាកចេញពីឧបករណ៍ផ្សេងទៀត',
+  'Other Devices Signed Out': 'បានចាកចេញពីឧបករណ៍ផ្សេងទៀត',
+  '{count} other devices can no longer access your account.': 'ឧបករណ៍ {count} ផ្សេងទៀតមិនអាចចូលគណនីរបស់អ្នកបានទៀតទេ។',
+  'Unable to sign out your other devices': 'មិនអាចចាកចេញពីឧបករណ៍ផ្សេងទៀតរបស់អ្នកបានទេ',
 }
