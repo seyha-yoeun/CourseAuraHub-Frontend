@@ -53,6 +53,17 @@
           <p v-if="refundByOrder[order.orderNumber]?.decisionNote" class="mt-1.5 text-xs text-white/50 light:text-slate-500">
             {{ refundByOrder[order.orderNumber]!.decisionNote }}
           </p>
+          <p
+            v-if="order.status === 'PENDING' && order.expiresAt"
+            class="mt-1.5 inline-flex items-center gap-1 text-xs text-amber-300 light:text-amber-700"
+            :title="formatDateTime(order.expiresAt)"
+          >
+            <Clock :size="12" />
+            {{ minutesLeft(order.expiresAt) > 0 ? t('Pay within {count} min, or the checkout expires', { count: minutesLeft(order.expiresAt) }) : t('Expires any moment') }}
+          </p>
+          <p v-else-if="order.status === 'EXPIRED'" class="mt-1.5 text-xs text-white/50 light:text-slate-500">
+            {{ t('Not paid in time, so this checkout expired. Nothing was charged.') }}
+          </p>
         </div>
 
         <div class="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
@@ -74,6 +85,13 @@
               {{ t('Complete payment') }}
             </a>
           </div>
+          <NuxtLink
+            v-else-if="order.status === 'EXPIRED'"
+            :to="`/courses/${order.courseSlug}`"
+            class="rounded-[10px] border border-brand-500/35 bg-brand-500/15 px-3 py-1.5 text-xs font-semibold text-brand-300 no-underline hover:bg-brand-500/30 hover:text-white light:border-brand-300 light:bg-brand-50 light:text-brand-700"
+          >
+            {{ t('Buy again') }}
+          </NuxtLink>
           <div v-else-if="order.status === 'PAID' || order.status === 'REFUNDED'" class="flex items-center gap-2">
             <button
               v-if="order.status === 'PAID' && Number(order.amount) > 0 && refundByOrder[order.orderNumber]?.status !== 'pending'"
@@ -129,7 +147,7 @@
 </template>
 
 <script setup lang="ts">
-import { AlertCircle, BookOpen, Download, Receipt } from 'lucide-vue-next'
+import { AlertCircle, BookOpen, Clock, Download, Receipt } from 'lucide-vue-next'
 import type { Order } from '~/types'
 import type { RefundEligibility, RefundRequest, RefundRequestStatus } from '~/types/refund'
 import PromptModal from '~/components/shared/PromptModal.vue'
@@ -138,7 +156,7 @@ import OrderStatusBadge from '~/components/orders/OrderStatusBadge.vue'
 import { useAppToast } from '~/composables/useAppToast'
 import { useOrders } from '~/composables/useOrders'
 import { getErrorMessage } from '~/utils/apiError'
-import { formatDate } from '~/utils/dateTime'
+import { formatDate, formatDateTime } from '~/utils/dateTime'
 
 const { t } = useT()
 
@@ -150,6 +168,19 @@ const { fetchMyOrders, cancelOrder, downloadReceipt } = useOrders()
 const { data, pending, error, refresh } = await useAsyncData('my-orders', fetchMyOrders, { server: false })
 const orders = computed(() => data.value ?? [])
 const cancelling = ref<string | null>(null)
+
+// Pending checkouts count down to their expiry
+const now = ref(Date.now())
+let clock: ReturnType<typeof setInterval> | null = null
+onMounted(() => {
+  clock = setInterval(() => { now.value = Date.now() }, 30_000)
+})
+onBeforeUnmount(() => {
+  if (clock) clearInterval(clock)
+})
+function minutesLeft(expiresAt: string) {
+  return Math.ceil((new Date(expiresAt).getTime() - now.value) / 60000)
+}
 
 const { fetchEligibility, requestRefund, fetchMine: fetchMyRefundRequests } = useRefunds()
 const { data: refundData, refresh: refreshRefunds } = await useAsyncData('my-refund-requests', fetchMyRefundRequests, { server: false })
