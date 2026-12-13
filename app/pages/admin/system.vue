@@ -238,6 +238,7 @@ function jobLabel(name: string) {
     'telegram-polling': t('Telegram messages'),
     'video-transcode': t('Video processing'),
     'email-outbox-purge': t('Email outbox cleanup'),
+    'recommendations-precompute': t('Recommendation ranking'),
   } as Record<string, string>)[name] ?? name
 }
 

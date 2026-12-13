@@ -184,7 +184,16 @@
 
     <GiftsPanel />
 
-    <CourseRow v-if="!pending" :title="t('Recommended for you')" :subtitle="t('Based on the courses you take and save.')" :courses="recommended ?? []" />
+    <template v-if="!pending">
+      <CourseRow
+        v-for="section in becauseYouFinished ?? []"
+        :key="section.course.slug"
+        :title="t('Because you finished {course}', { course: section.course.title })"
+        :subtitle="t('Courses that pick up where it left off.')"
+        :courses="section.courses"
+      />
+      <CourseRow :title="t('Recommended for you')" :subtitle="t('Based on the courses you take and save.')" :courses="otherRecommended" />
+    </template>
   </div>
 </template>
 
@@ -215,9 +224,15 @@ const { data, pending, error, refresh } = await useAsyncData('my-courses', fetch
 const { data: dashboard, refresh: refreshDashboard } = await useAsyncData('learner-dashboard', () => fetchDashboard().catch(() => null), { server: false })
 const { data: certificates, refresh: refreshCertificates } = await useAsyncData('my-learning-certificates', () => fetchCertificates().catch(() => []), { server: false })
 
-const { fetchRecommendations } = useRecommendations()
+const { fetchRecommendations, fetchBecauseYouFinished } = useRecommendations()
 // Suggestions are a bonus, so a failure just hides them
-const { data: recommended } = await useAsyncData('my-recommendations', () => fetchRecommendations().catch(() => []), { server: false })
+const { data: recommended } = await useAsyncData('my-recommendations', () => fetchRecommendations(6).catch(() => []), { server: false })
+const { data: becauseYouFinished } = await useAsyncData('my-because-you-finished', () => fetchBecauseYouFinished().catch(() => []), { server: false })
+// A course already suggested under a finished course isn't repeated here; fetching 6 leaves 3 to show
+const otherRecommended = computed(() => {
+  const shown = new Set((becauseYouFinished.value ?? []).flatMap(section => section.courses.map(course => course.slug)))
+  return (recommended.value ?? []).filter(course => !shown.has(course.slug)).slice(0, 3)
+})
 
 const certificateNumbers = computed(() => new Map(certificates.value?.map(c => [c.courseSlug, c.certificateNumber])))
 

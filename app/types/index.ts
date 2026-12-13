@@ -34,6 +34,12 @@ export interface Course {
   sale?: CourseSale | null
 }
 
+/** Courses that follow on from one the learner finished; courses is never empty */
+export interface BecauseYouFinished {
+  course: { slug: string, title: string }
+  courses: Course[]
+}
+
 export interface CourseSale {
   salePrice: number
   discountType: string
