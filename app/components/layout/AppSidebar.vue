@@ -214,18 +214,20 @@ interface NavItem {
   badge?: string
 }
 
-// Grouped by what people come to do, most-used first. Every group has 2-6 items.
-// Admins: monitor -> act on queues -> manage catalog/people/money -> configure.
-// Everyone else: learn -> discover -> pay -> account (instructors get Teaching first).
+// Grouped by what people come to do, most-used first; every page appears once. Every group has 2-6 items.
+// Learners: learn -> discover -> community -> account -> billing. Instructors also learn, so they get the
+// same groups after Teaching. Admins: monitor -> act on queues -> answer people -> manage catalog, people
+// and money -> configure.
 const navSections = computed<{ label: string, items: NavItem[] }[]>(() => {
-  const discover: NavItem[] = [
-    { to: '/courses', label: 'Browse Courses', icon: BookOpen },
-    { to: '/learning-paths', label: 'Learning Paths', icon: Route },
-    { to: '/instructors', label: 'Instructors', icon: Users },
-  ]
-
   if (!auth.isAuthenticated) {
-    return [{ label: 'Discover', items: discover }]
+    return [{
+      label: 'Discover',
+      items: [
+        { to: '/courses', label: 'Browse Courses', icon: BookOpen },
+        { to: '/learning-paths', label: 'Learning Paths', icon: Route },
+        { to: '/instructors', label: 'Instructors', icon: Users },
+      ],
+    }]
   }
 
   if (!auth.isAdmin) {
@@ -242,25 +244,29 @@ const navSections = computed<{ label: string, items: NavItem[] }[]>(() => {
           }]
         : []),
       {
-        label: 'Learn',
+        // My Learning opens with the learner's overview (stats, streak, paths), so it leads
+        label: 'Learning',
         items: [
           { to: '/my-learning', label: 'My Learning', icon: GraduationCap },
-          { to: '/chat', label: 'Messages', icon: MessageCircle, badge: messagesBadge.value },
           { to: '/live-sessions', label: 'Live Sessions', icon: Video },
-          { to: '/achievements', label: 'Achievements', icon: Trophy },
-          { to: '/leaderboard', label: 'Leaderboard', icon: BarChart3 },
+          { to: '/learning-paths', label: 'Learning Paths', icon: Route },
         ],
       },
       {
         label: 'Discover',
-        items: [...discover, { to: '/wishlist', label: 'Wishlist', icon: Heart }],
+        items: [
+          { to: '/courses', label: 'Browse Courses', icon: BookOpen },
+          { to: '/instructors', label: 'Instructors', icon: Users },
+          { to: '/wishlist', label: 'Wishlist', icon: Heart },
+        ],
       },
       {
-        label: 'Billing',
+        label: 'Community',
         items: [
-          { to: '/orders', label: 'My Orders', icon: Receipt },
-          { to: '/subscription', label: 'Subscription', icon: Repeat },
-          { to: '/member-card', label: 'Member Card', icon: CreditCard },
+          { to: '/chat', label: 'Messages', icon: MessageCircle, badge: messagesBadge.value },
+          { to: '/leaderboard', label: 'Leaderboard', icon: BarChart3 },
+          { to: '/achievements', label: 'Achievements', icon: Trophy },
+          { to: '/referrals', label: 'Invite Friends', icon: Gift },
         ],
       },
       {
@@ -270,7 +276,14 @@ const navSections = computed<{ label: string, items: NavItem[] }[]>(() => {
           { to: '/account/notifications', label: 'Notifications', icon: Bell },
           { to: '/account/security', label: 'Security', icon: ShieldCheck },
           { to: '/organizations', label: 'Organizations', icon: Building2 },
-          { to: '/referrals', label: 'Invite Friends', icon: Gift },
+          { to: '/member-card', label: 'Member Card', icon: CreditCard },
+        ],
+      },
+      {
+        label: 'Billing',
+        items: [
+          { to: '/orders', label: 'My Orders', icon: Receipt },
+          { to: '/subscription', label: 'Subscription', icon: Repeat },
         ],
       },
     ]
@@ -282,8 +295,6 @@ const navSections = computed<{ label: string, items: NavItem[] }[]>(() => {
       items: [
         { to: '/', label: 'Dashboard', icon: LayoutDashboard },
         { to: '/analytics', label: 'Analytics', icon: BarChart3 },
-        { to: '/chat', label: 'Messages', icon: MessageCircle, badge: messagesBadge.value },
-        { to: '/admin/chat/support', label: 'Support Inbox', icon: LifeBuoy },
       ],
     },
     {
@@ -296,6 +307,15 @@ const navSections = computed<{ label: string, items: NavItem[] }[]>(() => {
         { to: '/admin/reports', label: 'Reported Content', icon: Flag },
         { to: '/instructor/submissions', label: 'Submissions', icon: ClipboardCheck },
         { to: '/questions', label: 'Questions', icon: HelpCircle },
+      ],
+    },
+    {
+      // Conversations with people, and the emails the platform sends them
+      label: 'Communication',
+      items: [
+        { to: '/chat', label: 'Messages', icon: MessageCircle, badge: messagesBadge.value },
+        { to: '/admin/chat/support', label: 'Support Inbox', icon: LifeBuoy },
+        { to: '/admin/emails', label: 'Emails', icon: Mail },
       ],
     },
     {
@@ -332,15 +352,15 @@ const navSections = computed<{ label: string, items: NavItem[] }[]>(() => {
       ],
     },
     {
+      // Configuration first, then monitoring, records and tools
       label: 'System',
       items: [
-        { to: '/admin/system', label: 'System Status', icon: Activity },
-        { to: '/admin/payment-sandbox', label: 'Payment Sandbox', icon: FlaskConical },
-        { to: '/settings', label: 'Settings', icon: Settings },
         { to: '/admin', label: 'Admin Console', icon: ShieldAlert },
+        { to: '/settings', label: 'Settings', icon: Settings },
+        { to: '/admin/system', label: 'System Status', icon: Activity },
         { to: '/admin/audit-log', label: 'Audit Log', icon: ScrollText },
-        { to: '/admin/emails', label: 'Emails', icon: Mail },
         { to: '/admin/exports', label: 'CSV Exports', icon: FileDown },
+        { to: '/admin/payment-sandbox', label: 'Payment Sandbox', icon: FlaskConical },
       ],
     },
     {
