@@ -907,9 +907,10 @@ export const km: Record<string, string> = {
   'People': 'មនុស្ស',
   'Marketing': 'ទីផ្សារ',
   'System': 'ប្រព័ន្ធ',
-  'Learn': 'សិក្សា',
   'Discover': 'ស្វែងរក',
   'Billing': 'វិក្កយបត្រ',
+  'Community': 'សហគមន៍',
+  'Communication': 'ទំនាក់ទំនង',
 
   // Sidebar items
   'Course Reviews': 'ការពិនិត្យវគ្គសិក្សា',
@@ -922,6 +923,7 @@ export const km: Record<string, string> = {
   'Access Codes': 'លេខកូដចូលប្រើ',
   'Referrals': 'ការណែនាំ',
   'CSV Exports': 'ការនាំចេញ CSV',
+  'Support Inbox': 'ប្រអប់សារជំនួយ',
 
   // Learning path page
   'Certificate of completion': 'វិញ្ញាបនបត្របញ្ចប់',
