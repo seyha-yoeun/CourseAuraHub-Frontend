@@ -48,6 +48,8 @@ export interface BackendUser {
   emailVerified: boolean
   mfaEnabled: boolean
   imageUrl?: string | null
+  // Language of the account's emails and notifications; null follows the platform default
+  language?: 'en' | 'km' | null
 }
 
 export interface AuthUserPayload {
@@ -284,6 +286,10 @@ function getClientHeaders(event: H3Event): Record<string, string> {
   if (clientIp) headers['X-Forwarded-For'] = clientIp
   const deviceId = getCookie(event, DEVICE_COOKIE)
   if (deviceId && DEVICE_ID.test(deviceId)) headers['X-Device-Id'] = deviceId
+  // The language chosen in the app, else the browser's: a new account's emails start in it
+  const locale = getCookie(event, 'locale')
+  const language = locale === 'en' || locale === 'km' ? locale : getRequestHeader(event, 'accept-language')
+  if (language) headers['Accept-Language'] = language.slice(0, 200)
 
   return headers
 }

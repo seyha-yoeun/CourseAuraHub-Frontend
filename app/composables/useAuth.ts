@@ -25,6 +25,8 @@ export interface AuthUser {
   avatar?: string
   emailVerified?: boolean
   mfaEnabled?: boolean
+  // Language of the account's emails and notifications; null follows the platform default
+  language?: 'en' | 'km' | null
 }
 
 export type User = AuthUser
