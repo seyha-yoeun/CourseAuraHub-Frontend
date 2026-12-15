@@ -22,7 +22,7 @@ import { type CourseExport, useExports } from '~/composables/useExports'
 import { useAppToast } from '~/composables/useAppToast'
 import { getErrorMessage } from '~/utils/apiError'
 
-/** CSV downloads of one course's learners and grades, for its instructor and admins. */
+/** CSV downloads of one course's gradebook, learners and grades, for its instructor and admins. */
 const props = defineProps<{ slug: string }>()
 
 const toast = useAppToast()
@@ -30,8 +30,9 @@ const { downloadCourseExport } = useExports()
 const busy = ref<CourseExport | null>(null)
 
 const exportsList: { name: CourseExport, label: string, title: string }[] = [
+  { name: 'gradebook', label: 'Gradebook CSV', title: 'One row per learner: progress, completion date and the score for every quiz, assignment and coding exercise' },
   { name: 'learners', label: 'Learners CSV', title: 'Learners with their progress' },
-  { name: 'grades', label: 'Grades CSV', title: 'Quiz scores and assignment grades' },
+  { name: 'grades', label: 'Grades CSV', title: 'Every assignment submission with its grade' },
 ]
 
 async function download(name: CourseExport) {

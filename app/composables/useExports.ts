@@ -1,7 +1,7 @@
 import { downloadFile, today } from '~/utils/download'
 
 export type AdminExport = 'orders' | 'enrollments' | 'learners' | 'member-card-ledger' | 'audit-log'
-export type CourseExport = 'learners' | 'grades'
+export type CourseExport = 'learners' | 'grades' | 'gradebook'
 
 /** CSV downloads: platform-wide ones for admins, per-course ones for the course's staff. */
 export function useExports() {

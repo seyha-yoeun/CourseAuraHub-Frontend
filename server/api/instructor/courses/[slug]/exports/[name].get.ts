@@ -1,4 +1,4 @@
-const EXPORTS = new Set(['learners', 'grades'])
+const EXPORTS = new Set(['learners', 'grades', 'gradebook'])
 
 export default defineEventHandler(async (event) => {
   const slug = encodeURIComponent(getRouterParam(event, 'slug') ?? '')
