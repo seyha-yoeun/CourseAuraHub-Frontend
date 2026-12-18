@@ -628,8 +628,9 @@ export const km: Record<string, string> = {
   'Course reviews': 'ការវាយតម្លៃវគ្គសិក្សា',
   'Course surveys': 'ការស្ទង់មតិវគ្គសិក្សា',
   'Learning reminders': 'ការរំលឹកការសិក្សា',
+  'Wishlist sales': 'ការបញ្ចុះតម្លៃក្នុងបញ្ជីចង់បាន',
   'Course announcements': 'សេចក្តីប្រកាសវគ្គសិក្សា',
-  // Notification titles for subscriptions, payouts, live sessions and surveys
+  // Notification titles for subscriptions, payouts, live sessions, surveys and wishlist sales
   'Subscription active': 'ការជាវកំពុងដំណើរការ',
   'Subscription renewed': 'បានបន្តការជាវ',
   'Subscription renewal due': 'ដល់ពេលបន្តការជាវ',
@@ -645,6 +646,7 @@ export const km: Record<string, string> = {
   'Live session in an hour': 'វគ្គផ្សាយផ្ទាល់នឹងចាប់ផ្តើមក្នុងរយៈពេលមួយម៉ោង',
   'Live session starting soon': 'វគ្គផ្សាយផ្ទាល់ជិតចាប់ផ្តើមហើយ',
   'How is the course going?': 'តើវគ្គសិក្សាដំណើរការយ៉ាងដូចម្តេចហើយ?',
+  'Wishlist course on sale': 'វគ្គសិក្សាក្នុងបញ្ជីចង់បានកំពុងបញ្ចុះតម្លៃ',
 
   // Recommendations, announcements, analytics, instructor profiles, catalog filters, pacing, audit log, quiz rules and learning paths
   '10+ hours': 'លើសពី 10 ម៉ោង',
@@ -853,6 +855,8 @@ export const km: Record<string, string> = {
   'Paused': 'បានផ្អាក',
   'Messages are paused; they still appear in your inbox.': 'សារត្រូវបានផ្អាក ប៉ុន្តែនៅតែបង្ហាញក្នុងប្រអប់សាររបស់អ្នក។',
   'Get a nudge when you haven\'t continued a course for a while.': 'ទទួលការរំលឹកនៅពេលអ្នកមិនបានបន្តវគ្គសិក្សាមួយរយៈ។',
+  'Wishlist sale alerts': 'ការជូនដំណឹងពីការបញ្ចុះតម្លៃក្នុងបញ្ជីចង់បាន',
+  'Hear when a course in your wishlist goes on sale.': 'ទទួលដំណឹងនៅពេលវគ្គសិក្សាក្នុងបញ្ជីចង់បានរបស់អ្នកបញ្ចុះតម្លៃ។',
   'What you hear about': 'អ្វីដែលអ្នកទទួលដំណឹង',
   'Everything always appears in your inbox. Choose what is also emailed or pushed to your browser.': 'គ្រប់យ៉ាងបង្ហាញក្នុងប្រអប់សាររបស់អ្នកជានិច្ច។ ជ្រើសរើសអ្វីដែលត្រូវផ្ញើតាមអ៊ីមែល ឬទៅកម្មវិធីរុករករបស់អ្នកផងដែរ។',
   'Unable to load notification preferences': 'មិនអាចផ្ទុកចំណូលចិត្តការជូនដំណឹងបានទេ',

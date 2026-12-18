@@ -82,6 +82,23 @@
               @update:model-value="saveReminders"
             />
           </div>
+
+          <!-- Wishlist sale alerts -->
+          <div class="flex items-center gap-3 px-5 py-4">
+            <span class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-white/6 text-white/70 light:bg-slate-100 light:text-slate-600">
+              <BadgePercent :size="17" :stroke-width="1.75" aria-hidden="true" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <p id="price-alerts-label" class="text-[14px] font-semibold text-slate-50 light:text-slate-900">{{ t('Wishlist sale alerts') }}</p>
+              <p class="mt-0.5 text-[13px] text-white/50 light:text-slate-500">{{ t('Hear when a course in your wishlist goes on sale.') }}</p>
+            </div>
+            <AppSwitch
+              :model-value="priceAlertsOn"
+              :label="t('Wishlist sale alerts')"
+              :busy="savingPriceAlerts"
+              @update:model-value="savePriceAlerts"
+            />
+          </div>
         </div>
       </section>
 
@@ -91,7 +108,8 @@
 </template>
 
 <script setup lang="ts">
-import { AlarmClock, Bell, Inbox, Languages, SlidersHorizontal } from 'lucide-vue-next'
+import { AlarmClock, BadgePercent, Bell, Inbox, Languages, SlidersHorizontal } from 'lucide-vue-next'
+import type { Ref } from 'vue'
 import TelegramCard from '~/components/account/TelegramCard.vue'
 import PushNotificationsCard from '~/components/account/PushNotificationsCard.vue'
 import NotificationInbox from '~/components/notifications/NotificationInbox.vue'
@@ -133,23 +151,38 @@ function selectTab(id: TabId, focus = false) {
 
 const remindersOn = ref(true)
 const savingReminders = ref(false)
+const priceAlertsOn = ref(true)
+const savingPriceAlerts = ref(false)
 
 onMounted(async () => {
-  const saved = await $fetch<{ enabled: boolean }>('/api/me/reminders').catch(() => null)
-  if (saved) remindersOn.value = saved.enabled
+  const [reminders, priceAlerts] = await Promise.all([
+    $fetch<{ enabled: boolean }>('/api/me/reminders').catch(() => null),
+    $fetch<{ enabled: boolean }>('/api/me/price-alerts').catch(() => null),
+  ])
+  if (reminders) remindersOn.value = reminders.enabled
+  if (priceAlerts) priceAlertsOn.value = priceAlerts.enabled
 })
 
-async function saveReminders(enabled: boolean) {
-  if (savingReminders.value) return
-  remindersOn.value = enabled
-  savingReminders.value = true
+// Optimistic: the switch flips at once and rolls back if the save fails.
+async function saveSwitch(url: string, value: Ref<boolean>, saving: Ref<boolean>, enabled: boolean) {
+  if (saving.value) return
+  value.value = enabled
+  saving.value = true
   try {
-    await $fetch('/api/me/reminders', { method: 'PUT', body: { enabled } })
+    await $fetch(url, { method: 'PUT', body: { enabled } })
   } catch (err) {
-    remindersOn.value = !enabled
+    value.value = !enabled
     toast.error(t('Setting not saved'), getErrorMessage(err, t('Please try again.')))
   } finally {
-    savingReminders.value = false
+    saving.value = false
   }
+}
+
+function saveReminders(enabled: boolean) {
+  return saveSwitch('/api/me/reminders', remindersOn, savingReminders, enabled)
+}
+
+function savePriceAlerts(enabled: boolean) {
+  return saveSwitch('/api/me/price-alerts', priceAlertsOn, savingPriceAlerts, enabled)
 }
 </script>

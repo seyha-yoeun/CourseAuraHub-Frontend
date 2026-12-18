@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   AtSign,
   Award,
+  BadgePercent,
   BarChart3,
   BellRing,
   BookOpen,
@@ -55,6 +56,7 @@ export const notificationStyles: Record<AppNotification['type'], NotificationSty
   course_review: { icon: ShieldCheck, iconClass: 'text-amber-400 light:text-amber-700', bgClass: 'bg-amber-400/15 light:bg-amber-50' },
   course_survey: { icon: MessageSquareText, iconClass: 'text-blue-400 light:text-blue-700', bgClass: 'bg-blue-400/15 light:bg-blue-50' },
   course_reminder: { icon: BellRing, iconClass: 'text-brand-300 light:text-brand-600', bgClass: 'bg-brand-400/15 light:bg-brand-50' },
+  price_drop: { icon: BadgePercent, iconClass: 'text-emerald-400 light:text-emerald-700', bgClass: 'bg-emerald-400/15 light:bg-emerald-50' },
   announcement: { icon: Megaphone, iconClass: 'text-brand-300 light:text-brand-600', bgClass: 'bg-brand-400/15 light:bg-brand-50' },
   weekly_report: { icon: BarChart3, iconClass: 'text-blue-400 light:text-blue-700', bgClass: 'bg-blue-400/15 light:bg-blue-50' },
 }

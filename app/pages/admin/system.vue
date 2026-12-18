@@ -239,6 +239,7 @@ function jobLabel(name: string) {
     'video-transcode': t('Video processing'),
     'email-outbox-purge': t('Email outbox cleanup'),
     'recommendations-precompute': t('Recommendation ranking'),
+    'wishlist-price-alerts': t('Wishlist sale alerts'),
   } as Record<string, string>)[name] ?? name
 }
 
