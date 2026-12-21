@@ -240,6 +240,7 @@ function jobLabel(name: string) {
     'email-outbox-purge': t('Email outbox cleanup'),
     'recommendations-precompute': t('Recommendation ranking'),
     'wishlist-price-alerts': t('Wishlist sale alerts'),
+    'cart-reminders': t('Abandoned cart reminders'),
   } as Record<string, string>)[name] ?? name
 }
 

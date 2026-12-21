@@ -629,8 +629,9 @@ export const km: Record<string, string> = {
   'Course surveys': 'ការស្ទង់មតិវគ្គសិក្សា',
   'Learning reminders': 'ការរំលឹកការសិក្សា',
   'Wishlist sales': 'ការបញ្ចុះតម្លៃក្នុងបញ្ជីចង់បាន',
+  'Cart reminders': 'ការរំលឹករទេះទំនិញ',
   'Course announcements': 'សេចក្តីប្រកាសវគ្គសិក្សា',
-  // Notification titles for subscriptions, payouts, live sessions, surveys and wishlist sales
+  // Notification titles for subscriptions, payouts, live sessions, surveys, wishlist sales and carts
   'Subscription active': 'ការជាវកំពុងដំណើរការ',
   'Subscription renewed': 'បានបន្តការជាវ',
   'Subscription renewal due': 'ដល់ពេលបន្តការជាវ',
@@ -647,6 +648,7 @@ export const km: Record<string, string> = {
   'Live session starting soon': 'វគ្គផ្សាយផ្ទាល់ជិតចាប់ផ្តើមហើយ',
   'How is the course going?': 'តើវគ្គសិក្សាដំណើរការយ៉ាងដូចម្តេចហើយ?',
   'Wishlist course on sale': 'វគ្គសិក្សាក្នុងបញ្ជីចង់បានកំពុងបញ្ចុះតម្លៃ',
+  'Still in your cart': 'នៅក្នុងរទេះរបស់អ្នកនៅឡើយ',
 
   // Recommendations, announcements, analytics, instructor profiles, catalog filters, pacing, audit log, quiz rules and learning paths
   '10+ hours': 'លើសពី 10 ម៉ោង',
@@ -3013,6 +3015,7 @@ export const km: Record<string, string> = {
   'Video processing': 'ដំណើរការវីដេអូ',
   'Email outbox cleanup': 'សម្អាតប្រអប់អ៊ីមែលចេញ',
   'Recommendation ranking': 'ការរៀបចំលំដាប់វគ្គសិក្សាដែលណែនាំ',
+  'Abandoned cart reminders': 'ការរំលឹករទេះទំនិញដែលបានបោះបង់',
   'moments ago': 'មុននេះបន្តិច',
   '{count} min ago': '{count} នាទីមុន',
   '{count} hr ago': '{count} ម៉ោងមុន',
