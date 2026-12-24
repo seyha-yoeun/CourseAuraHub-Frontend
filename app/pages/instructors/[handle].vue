@@ -21,6 +21,7 @@
         <div class="min-w-0 flex-1">
           <h1 class="text-2xl font-extrabold tracking-tight text-slate-50 light:text-slate-900">{{ instructor.name }}</h1>
           <p v-if="instructor.headline" class="mt-1 text-[13px] font-medium text-brand-300 light:text-brand-700">{{ instructor.headline }}</p>
+          <FollowInstructorButton :handle="instructor.handle" :name="instructor.name" class="mt-3" />
           <p v-if="instructor.bio" class="mt-3 text-[13px] leading-relaxed whitespace-pre-line text-white/65 light:text-slate-600">{{ instructor.bio }}</p>
 
           <div v-if="links.length" class="mt-4 flex flex-wrap gap-2">
@@ -62,6 +63,7 @@
 import { ArrowLeft, Github, Globe, Linkedin, Twitter, UserX, Youtube } from 'lucide-vue-next'
 import type { Component } from 'vue'
 import CourseCard from '~/components/courses/CourseCard.vue'
+import FollowInstructorButton from '~/components/instructors/FollowInstructorButton.vue'
 import { useInstructorProfile } from '~/composables/useInstructorProfile'
 import { getErrorMessage } from '~/utils/apiError'
 
