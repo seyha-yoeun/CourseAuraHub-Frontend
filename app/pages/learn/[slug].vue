@@ -168,6 +168,8 @@
                 </button>
               </div>
             </div>
+
+            <LessonRating v-if="curriculum.enrolled" :key="`rating-${activeLesson.id}`" :lesson-id="activeLesson.id" />
           </div>
 
           <LessonWorkspace
@@ -248,6 +250,7 @@ import CourseLiveSessions from '~/components/learning/CourseLiveSessions.vue'
 import LessonWorkspace from '~/components/learning/LessonWorkspace.vue'
 import QuizPlayer from '~/components/learning/QuizPlayer.vue'
 import CourseSurveyCard from '~/components/learning/CourseSurveyCard.vue'
+import LessonRating from '~/components/learning/LessonRating.vue'
 import { flattenLessons, formatDuration, useCurriculum } from '~/composables/useCurriculum'
 import { useLearning } from '~/composables/useLearning'
 import { useLessonStream } from '~/composables/useLessonStream'
