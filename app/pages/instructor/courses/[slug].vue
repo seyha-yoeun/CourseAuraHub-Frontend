@@ -50,6 +50,8 @@
 
       <SurveyManager :slug="data.course.slug" />
 
+      <LessonRatingReport v-if="data.course.status === 'published'" :slug="data.course.slug" />
+
       <CourseReviews v-if="data.course.status === 'published'" :slug="data.course.slug" can-reply />
     </template>
   </div>
@@ -67,6 +69,7 @@ import LiveSessionManager from '~/components/courses/LiveSessionManager.vue'
 import AnnouncementManager from '~/components/courses/AnnouncementManager.vue'
 import CourseReviews from '~/components/learning/CourseReviews.vue'
 import SurveyManager from '~/components/courses/SurveyManager.vue'
+import LessonRatingReport from '~/components/courses/LessonRatingReport.vue'
 import { useAppToast } from '~/composables/useAppToast'
 import { useInstructor } from '~/composables/useInstructor'
 import { getErrorMessage } from '~/utils/apiError'
