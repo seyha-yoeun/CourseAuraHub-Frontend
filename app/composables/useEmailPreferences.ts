@@ -36,6 +36,7 @@ export const EMAIL_TYPE_LABELS: Record<string, string> = {
   course_reminder: 'Learning reminders',
   price_drop: 'Wishlist sales',
   cart_reminder: 'Cart reminders',
+  instructor_update: 'Instructors I follow',
   announcement: 'Course announcements',
   weekly_report: 'Weekly report',
 }
