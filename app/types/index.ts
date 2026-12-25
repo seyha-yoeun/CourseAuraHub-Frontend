@@ -315,6 +315,10 @@ export interface LearningStreak {
   currentDays: number
   longestDays: number
   activeToday: boolean
+  /** Whether this week's (Monday to Sunday) streak freeze is still unused; missing from older backends */
+  freezeAvailable?: boolean
+  /** Missed days (yyyy-mm-dd) a freeze covered within the current streak, oldest first */
+  frozenDays?: string[]
 }
 
 export interface DailyActivity {
