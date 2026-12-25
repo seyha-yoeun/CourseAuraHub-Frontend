@@ -66,17 +66,29 @@
           <p class="text-[11px] font-semibold text-white/45 light:text-slate-500">{{ t('Lessons this week') }}</p>
           <div class="mt-2 flex h-16 items-end gap-1.5" role="img" :aria-label="weekSummary">
             <div v-for="day in dashboard.lastSevenDays" :key="day.date" class="flex flex-1 flex-col items-center gap-1">
+              <Snowflake v-if="isFrozen(day.date)" :size="11" class="text-sky-300 light:text-sky-600" aria-hidden="true" />
               <div
                 class="w-full rounded-sm"
-                :class="day.lessonsCompleted ? 'bg-brand-500' : 'bg-white/8 light:bg-slate-200'"
+                :class="day.lessonsCompleted ? 'bg-brand-500' : isFrozen(day.date) ? 'bg-sky-400/45 light:bg-sky-300' : 'bg-white/8 light:bg-slate-200'"
                 :style="{ height: `${barHeight(day.lessonsCompleted)}px` }"
-                :title="`${day.lessonsCompleted} on ${dayLabel(day.date, 'long')}`"
+                :title="isFrozen(day.date)
+                  ? t('Streak freeze on {day}', { day: dayLabel(day.date, 'long') })
+                  : `${day.lessonsCompleted} on ${dayLabel(day.date, 'long')}`"
               />
               <span class="text-[10px] text-white/40 light:text-slate-400">{{ dayLabel(day.date, 'narrow') }}</span>
             </div>
           </div>
           <p v-if="dashboard.streak.currentDays && !dashboard.streak.activeToday" class="mt-2 text-[11px] font-semibold text-orange-400 light:text-orange-600">
-            {{ t('Finish a lesson today to keep your streak') }}
+            {{ frozeYesterday ? t('Your streak freeze covered yesterday. Finish a lesson today to keep your streak.') : t('Finish a lesson today to keep your streak') }}
+          </p>
+          <p
+            v-if="typeof dashboard.streak.freezeAvailable === 'boolean' && (dashboard.streak.currentDays || !dashboard.streak.freezeAvailable)"
+            class="mt-1.5 flex items-start gap-1.5 text-[11px] text-sky-300/85 light:text-sky-700"
+          >
+            <Snowflake :size="12" class="mt-px shrink-0" aria-hidden="true" />
+            {{ dashboard.streak.freezeAvailable
+              ? t('Streak freeze ready: miss one day this week and your streak stays.')
+              : t('This week\'s streak freeze is used. A new one comes on Monday.') }}
           </p>
         </div>
       </div>
@@ -198,7 +210,7 @@
 </template>
 
 <script setup lang="ts">
-import { Award, BookOpen, CheckCircle2, Clock, Flame, GraduationCap, ListChecks, PlayCircle, Route } from 'lucide-vue-next'
+import { Award, BookOpen, CheckCircle2, Clock, Flame, GraduationCap, ListChecks, PlayCircle, Route, Snowflake } from 'lucide-vue-next'
 import type { MyCourse } from '~/types'
 import ProgressBar from '~/components/learning/ProgressBar.vue'
 import GiftsPanel from '~/components/gifts/GiftsPanel.vue'
@@ -256,6 +268,20 @@ const stats = computed(() => {
 const weekSummary = computed(() => {
   const total = dashboard.value?.lastSevenDays.reduce((sum, day) => sum + day.lessonsCompleted, 0) ?? 0
   return `${total} lesson${total === 1 ? '' : 's'} completed in the last seven days`
+})
+
+// Missed days a streak freeze covered, which the chart marks with a snowflake
+const frozenDays = computed(() => new Set(dashboard.value?.streak.frozenDays ?? []))
+
+function isFrozen(date: string) {
+  return frozenDays.value.has(date)
+}
+
+// The days run oldest first and end today, so yesterday is the second to last
+const frozeYesterday = computed(() => {
+  const days = dashboard.value?.lastSevenDays ?? []
+  const yesterday = days.at(-2)
+  return Boolean(yesterday && frozenDays.value.has(yesterday.date))
 })
 
 function barHeight(lessons: number) {
