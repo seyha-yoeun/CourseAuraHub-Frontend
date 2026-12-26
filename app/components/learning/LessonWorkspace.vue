@@ -23,11 +23,37 @@
         <template v-if="assignment.required"> · {{ t('Needed to complete this lesson') }}</template>
       </p>
 
+      <!-- Once graded, the breakdown below shows the criteria instead -->
+      <div v-if="assignment.rubric?.length && !assignment.submission?.rubricScores?.length" class="rounded-xl border border-white/8 bg-white/3 p-3 light:border-slate-200 light:bg-slate-50">
+        <p class="text-[13px] font-semibold text-slate-100 light:text-slate-900">{{ t('How this is graded') }}</p>
+        <ul class="mt-2 flex flex-col gap-2">
+          <li v-for="criterion in assignment.rubric" :key="criterion.id" class="flex items-start justify-between gap-3 text-xs">
+            <div class="min-w-0">
+              <p class="font-medium wrap-break-word text-slate-100 light:text-slate-900">{{ criterion.title }}</p>
+              <p v-if="criterion.description" class="mt-0.5 whitespace-pre-line text-white/45 light:text-slate-500">{{ criterion.description }}</p>
+            </div>
+            <span class="shrink-0 text-white/45 light:text-slate-500">{{ t('{points} points', { points: criterion.maxPoints }) }}</span>
+          </li>
+        </ul>
+      </div>
+
       <div v-if="assignment.submission" class="rounded-xl border border-white/8 bg-white/3 p-3 light:border-slate-200 light:bg-slate-50">
         <p class="text-xs font-semibold text-[13px] text-slate-100 light:text-slate-900">
           <template v-if="assignment.submission.status === 'SUBMITTED'">{{ t('Waiting for grading') }}</template>
           <template v-else>{{ assignment.submission.passed ? t('Passed') : t('Not passed yet') }}: {{ assignment.submission.score }}/100</template>
         </p>
+        <ul v-if="assignment.submission.rubricScores?.length" class="mt-2 flex flex-col gap-2.5">
+          <li v-for="item in assignment.submission.rubricScores" :key="item.criterionId" class="text-xs">
+            <div class="flex items-start justify-between gap-3">
+              <span class="min-w-0 font-medium wrap-break-word text-slate-100 light:text-slate-900">{{ item.title }}</span>
+              <span class="shrink-0 text-white/60 light:text-slate-600">{{ item.points }}/{{ item.maxPoints }}</span>
+            </div>
+            <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10 light:bg-slate-200" aria-hidden="true">
+              <div class="h-full rounded-full bg-brand-500" :style="{ width: `${100 * item.points / item.maxPoints}%` }" />
+            </div>
+            <p v-if="item.comment" class="mt-1 whitespace-pre-line text-white/45 light:text-slate-500">{{ item.comment }}</p>
+          </li>
+        </ul>
         <p v-if="assignment.submission.feedback" class="mt-1 whitespace-pre-line text-xs text-white/45 light:text-slate-500">{{ assignment.submission.feedback }}</p>
         <a v-if="assignment.submission.fileUrl" :href="assignment.submission.fileUrl" target="_blank" rel="noopener noreferrer" class="mt-1 inline-block text-xs font-semibold text-brand-300 light:text-brand-700">
           {{ assignment.submission.fileName || t('Your file') }}
