@@ -829,6 +829,24 @@ export interface Category {
   courseCount: number
 }
 
+/** One line of an assignment's rubric. The id changes when the criterion is edited. */
+export interface RubricCriterion {
+  id: string
+  title: string
+  description: string | null
+  maxPoints: number
+}
+
+/** Points given for a criterion, with the criterion as it was when graded */
+export interface RubricScore {
+  criterionId: string
+  title: string
+  description: string | null
+  maxPoints: number
+  points: number
+  comment: string | null
+}
+
 export interface AssignmentSubmission {
   id: number
   fileUrl: string | null
@@ -838,6 +856,8 @@ export interface AssignmentSubmission {
   score: number | null
   passed: boolean
   feedback: string | null
+  // Null when not graded with a rubric
+  rubricScores?: RubricScore[] | null
   submittedAt: string
   gradedAt: string | null
 }
@@ -848,6 +868,8 @@ export interface Assignment {
   instructions: string
   passScore: number
   required: boolean
+  // Empty when graded with a single score
+  rubric?: RubricCriterion[]
   submission: AssignmentSubmission | null
 }
 
@@ -855,6 +877,14 @@ export interface AssignmentForm {
   instructions: string
   passScore: number
   required: boolean
+  rubric: { title: string, description: string, maxPoints: number }[]
+}
+
+/** A score, or points per criterion when the assignment has a rubric */
+export interface GradeForm {
+  score?: number
+  feedback: string
+  rubricScores?: { criterionId: string, points: number, comment: string }[]
 }
 
 export interface SubmissionReview {
@@ -864,6 +894,7 @@ export interface SubmissionReview {
   courseSlug: string
   courseTitle: string
   passScore: number
+  rubric?: RubricCriterion[]
   submission: AssignmentSubmission
 }
 

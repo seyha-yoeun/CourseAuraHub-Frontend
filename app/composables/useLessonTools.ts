@@ -1,4 +1,4 @@
-import type { Assignment, AssignmentForm, LessonAnswer, LessonNote, LessonQuestion, OpenQuestionPage, SubmissionPage, SubmissionReview } from '~/types'
+import type { Assignment, AssignmentForm, GradeForm, LessonAnswer, LessonNote, LessonQuestion, OpenQuestionPage, SubmissionPage, SubmissionReview } from '~/types'
 
 /** Q&A, notes and assignments on a lesson, plus the staff queues for them. */
 export function useLessonTools() {
@@ -66,8 +66,8 @@ export function useLessonTools() {
     return await $fetch<SubmissionPage>('/api/instructor/submissions', { query: { page: String(page), size: String(size) } })
   }
 
-  async function gradeSubmission(id: number, score: number, feedback: string) {
-    return await $fetch<SubmissionReview>(`/api/instructor/submissions/${id}/grade`, { method: 'POST', body: { score, feedback } })
+  async function gradeSubmission(id: number, grade: GradeForm) {
+    return await $fetch<SubmissionReview>(`/api/instructor/submissions/${id}/grade`, { method: 'POST', body: grade })
   }
 
   return {
