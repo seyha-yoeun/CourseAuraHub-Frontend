@@ -14,7 +14,7 @@
           : 'border-white/8 bg-white/4 light:border-slate-200 light:bg-white'"
       >
         <p class="text-[13px] font-semibold text-slate-100 light:text-slate-900">{{ item.title }}</p>
-        <p class="mt-0.5 text-[11px] text-white/40 light:text-slate-500">{{ item.authorName }} · {{ formatTimeAgo(item.createdAt) }}</p>
+        <p class="mt-0.5 text-[11px] text-white/40 light:text-slate-500">{{ item.authorName }} · {{ formatTimeAgo(item.sentAt ?? item.createdAt) }}</p>
         <p class="mt-2 text-xs whitespace-pre-line text-white/70 light:text-slate-600">{{ item.body }}</p>
       </li>
     </ul>
