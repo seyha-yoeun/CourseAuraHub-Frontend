@@ -94,6 +94,30 @@
       </div>
     </section>
 
+    <section v-if="training?.length" :aria-label="t('Assigned training')" class="flex flex-col gap-3">
+      <h2 class="text-base font-bold text-slate-100 light:text-slate-900">{{ t('Assigned training') }}</h2>
+      <ul class="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-2">
+        <li v-for="item in training" :key="`${item.organizationName}-${item.courseSlug}`">
+          <NuxtLink
+            :to="`/learn/${item.courseSlug}`"
+            class="flex h-full flex-col gap-2 rounded-2xl border bg-white/4 p-4 no-underline transition-colors hover:border-brand-500/40 light:bg-white"
+            :class="item.overdue ? 'border-rose-500/35 light:border-rose-200' : 'border-white/8 light:border-slate-200'"
+          >
+            <span class="flex items-start justify-between gap-2">
+              <span class="min-w-0">
+                <span class="block truncate text-sm font-bold text-slate-100 light:text-slate-900">{{ item.courseTitle }}</span>
+                <span class="block truncate text-[11px] text-white/45 light:text-slate-500">{{ t('Assigned by {name}', { name: item.organizationName }) }}</span>
+              </span>
+              <span class="shrink-0 text-xs font-semibold" :class="item.overdue ? 'text-rose-400 light:text-rose-600' : 'text-amber-400 light:text-amber-700'">
+                {{ item.overdue ? t('Was due {date}', { date: formatDate(item.dueAt) }) : t('Due {date}', { date: formatDate(item.dueAt) }) }}
+              </span>
+            </span>
+            <ProgressBar :value="item.totalLessons ? Math.round(item.completedLessons / item.totalLessons * 100) : 0" />
+          </NuxtLink>
+        </li>
+      </ul>
+    </section>
+
     <section v-if="myPaths?.length" :aria-label="t('My learning paths')" class="flex flex-col gap-3">
       <div class="flex items-center justify-between gap-3">
         <h2 class="text-base font-bold text-slate-100 light:text-slate-900">{{ t('My learning paths') }}</h2>
@@ -218,9 +242,11 @@ import WeeklyGoalCard from '~/components/learning/WeeklyGoalCard.vue'
 import { useLearningPaths } from '~/composables/useLearningPaths'
 import { formatPosition } from '~/composables/useCurriculum'
 import { useLearning } from '~/composables/useLearning'
+import { useOrganizations } from '~/composables/useOrganizations'
 import { useRecommendations } from '~/composables/useRecommendations'
 import CourseRow from '~/components/courses/CourseRow.vue'
 import { getErrorMessage } from '~/utils/apiError'
+import { formatDate } from '~/utils/dateTime'
 
 const { t } = useT()
 
@@ -228,6 +254,9 @@ useHead({ title: () => t('My Learning') })
 
 const { fetchMyCourses, fetchDashboard, fetchCertificates } = useLearning()
 const { fetchMyPaths } = useLearningPaths()
+const { fetchMyTraining } = useOrganizations()
+// Courses an organization wants finished by a date; a failure just hides the section
+const { data: training } = await useAsyncData('my-training', () => fetchMyTraining().catch(() => []), { server: false })
 // Paths the learner has started; a failure just hides the section
 const { data: myPaths } = await useAsyncData('my-learning-paths', () => fetchMyPaths().catch(() => []), { server: false })
 

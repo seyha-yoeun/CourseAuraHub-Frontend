@@ -1,10 +1,12 @@
 import type {
+  MyTraining,
   OrganizationDetail,
   OrganizationInvite,
   OrganizationMemberProgress,
   OrganizationRole,
   OrganizationSeat,
   OrganizationSummary,
+  OverdueTraining,
 } from '~/types/organization'
 
 /** Team accounts: the admin creates them and sells seats, owners and managers run them. */
@@ -28,11 +30,28 @@ export function useOrganizations() {
     return await $fetch<OrganizationSummary>('/api/me/organization-invites/accept', { method: 'POST', body: { token } })
   }
 
-  async function assignSeat(slug: string, courseSlug: string, userId: string) {
+  /** @param dueAt ISO time the member should finish by; leave out for no deadline */
+  async function assignSeat(slug: string, courseSlug: string, userId: string, dueAt?: string) {
     return await $fetch<OrganizationSeat>(
       `/api/me/organizations/${encodeURIComponent(slug)}/seats/${encodeURIComponent(courseSlug)}/assignments`,
-      { method: 'POST', body: { userId } },
+      { method: 'POST', body: { userId, dueAt } },
     )
+  }
+
+  /** @param dueAt the new deadline as an ISO time; null removes it */
+  async function setTrainingDeadline(slug: string, courseSlug: string, userId: string, dueAt: string | null) {
+    return await $fetch(
+      `/api/me/organizations/${encodeURIComponent(slug)}/seats/${encodeURIComponent(courseSlug)}/assignments/${encodeURIComponent(userId)}/deadline`,
+      { method: 'PUT', body: { dueAt } },
+    )
+  }
+
+  async function fetchOverdueTraining(slug: string) {
+    return await $fetch<OverdueTraining[]>(`/api/me/organizations/${encodeURIComponent(slug)}/overdue`)
+  }
+
+  async function fetchMyTraining() {
+    return await $fetch<MyTraining[]>('/api/me/training')
   }
 
   async function removeMember(slug: string, userId: string) {
@@ -64,6 +83,9 @@ export function useOrganizations() {
     inviteMember,
     acceptInvite,
     assignSeat,
+    setTrainingDeadline,
+    fetchOverdueTraining,
+    fetchMyTraining,
     removeMember,
     fetchMemberProgress,
     fetchAllOrganizations,

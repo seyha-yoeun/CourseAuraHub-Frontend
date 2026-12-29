@@ -24,10 +24,11 @@
                 <span class="text-xs text-white/50 light:text-slate-500">{{ t('{used} of {total} used', { used: seat.used, total: seat.total }) }}</span>
               </div>
             </div>
-            <form v-if="canManage && seat.used < seat.total" class="flex items-center gap-2" @submit.prevent="assign(seat)">
+            <form v-if="canManage && seat.used < seat.total" class="flex flex-wrap items-center gap-2" @submit.prevent="assign(seat)">
               <div class="w-52">
                 <AppDropdown :model-value="assignees[seat.courseSlug] ?? ''" :options="memberOptions" :placeholder="t('Choose a member')" size="sm" :aria-label="t('Member to assign')" @update:model-value="value => assignees[seat.courseSlug] = String(value)" />
               </div>
+              <input v-model="dueDates[seat.courseSlug]" type="date" :min="todayInput" :class="inputClass" class="w-38!" :aria-label="t('Finish by (optional)')" :title="t('Finish by (optional)')">
               <button type="submit" :class="primaryAction" :disabled="!assignees[seat.courseSlug] || busy">{{ t('Assign') }}</button>
             </form>
           </li>
@@ -77,6 +78,22 @@
         </ul>
       </section>
 
+      <!-- Overdue -->
+      <section v-if="canManage && (overdue?.length || overdueError)" :class="cardClass">
+        <h2 :class="sectionTitle">{{ t('Overdue training') }}</h2>
+        <p v-if="overdueError" class="mt-2 text-xs text-rose-400 light:text-rose-600">{{ getErrorMessage(overdueError, t('Unable to load overdue training')) }}</p>
+        <ul v-else class="m-0 mt-3 flex list-none flex-col divide-y divide-white/6 p-0 light:divide-slate-200">
+          <li v-for="item in overdue" :key="`${item.userId}-${item.courseSlug}`" class="flex flex-wrap items-center gap-3 py-2.5">
+            <div class="min-w-0 flex-1">
+              <span class="text-[13px] font-semibold text-slate-100 light:text-slate-900">{{ item.name }}</span>
+              <span class="block text-xs text-white/45 light:text-slate-500">{{ item.email }} · {{ item.courseTitle }} · {{ item.completedLessons }}/{{ item.totalLessons }}</span>
+            </div>
+            <span class="text-xs font-semibold text-rose-400 light:text-rose-600">{{ t('Was due {date}', { date: formatDate(item.dueAt) }) }}</span>
+            <button type="button" :class="neutralAction" :disabled="busy" @click="editDeadline(item)">{{ t('Change deadline') }}</button>
+          </li>
+        </ul>
+      </section>
+
       <!-- Progress -->
       <section v-if="canManage" :class="cardClass">
         <h2 :class="sectionTitle">{{ t('Learning progress') }}</h2>
@@ -88,6 +105,7 @@
                 <th class="px-3 py-2 font-semibold">{{ t('Member') }}</th>
                 <th class="px-3 py-2 font-semibold">{{ t('Course') }}</th>
                 <th class="px-3 py-2 font-semibold">{{ t('Progress') }}</th>
+                <th class="px-3 py-2 font-semibold">{{ t('Deadline') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-white/6 light:divide-slate-200">
@@ -102,6 +120,13 @@
                       <NuxtLink v-if="course.certificateNumber" :to="`/certificates/${course.certificateNumber}`" class="text-xs font-semibold text-emerald-400 no-underline light:text-emerald-700">{{ t('Certificate') }}</NuxtLink>
                     </div>
                   </td>
+                  <td class="px-3 py-2">
+                    <span v-if="course.completed" class="text-xs text-emerald-400 light:text-emerald-700">{{ t('Completed') }}</span>
+                    <div v-else class="flex items-center gap-2">
+                      <span v-if="course.dueAt" class="text-xs" :class="course.overdue ? 'font-semibold text-rose-400 light:text-rose-600' : 'text-white/60 light:text-slate-600'">{{ formatDate(course.dueAt) }}</span>
+                      <button type="button" :class="neutralAction" :disabled="busy" @click="editDeadline({ ...course, userId: member.userId, name: member.name })">{{ course.dueAt ? t('Change') : t('Set deadline') }}</button>
+                    </div>
+                  </td>
                 </tr>
               </template>
             </tbody>
@@ -109,6 +134,21 @@
         </div>
       </section>
     </template>
+
+    <PromptModal
+      :is-open="Boolean(editing)"
+      :title="t('Training deadline')"
+      :description="editing ? `${editing.name} · ${editing.courseTitle}` : undefined"
+      :confirm-label="t('Save')"
+      :show-input="false"
+      :loading="busy"
+      @close="editing = null"
+      @confirm="saveDeadline"
+    >
+      <label for="training-deadline" :class="labelClass" class="mt-4">{{ t('Finish by') }}</label>
+      <input id="training-deadline" v-model="editingDate" type="date" :min="todayInput" :class="inputClass">
+      <p class="mt-1.5 text-xs text-white/45 light:text-slate-500">{{ t('The member is told about the new date. Leave it empty for no deadline.') }}</p>
+    </PromptModal>
 
     <ConfirmDeleteModal
       :is-open="Boolean(removing)"
@@ -127,10 +167,11 @@ import type { OrganizationInvite, OrganizationMember, OrganizationRole, Organiza
 import ProgressBar from '~/components/learning/ProgressBar.vue'
 import AppDropdown from '~/components/shared/AppDropdown.vue'
 import ConfirmDeleteModal from '~/components/shared/ConfirmDeleteModal.vue'
+import PromptModal from '~/components/shared/PromptModal.vue'
 import { useAppToast } from '~/composables/useAppToast'
 import { useOrganizations } from '~/composables/useOrganizations'
 import { getErrorMessage } from '~/utils/apiError'
-import { formatDate } from '~/utils/dateTime'
+import { endOfDay, formatDate, toDateInput } from '~/utils/dateTime'
 import {
   cardClass, dangerAction, emptyBox, headRow, inputClass, labelClass, neutralAction, pageSubtitle, pageTitle,
   primaryAction, primaryButton, sectionTitle,
@@ -140,7 +181,7 @@ const { t } = useT()
 const route = useRoute()
 const auth = useAuth()
 const toast = useAppToast()
-const { fetchOrganization, inviteMember, assignSeat, removeMember, fetchMemberProgress } = useOrganizations()
+const { fetchOrganization, inviteMember, assignSeat, setTrainingDeadline, fetchOverdueTraining, removeMember, fetchMemberProgress } = useOrganizations()
 const slug = computed(() => String(route.params.slug))
 
 const { data: organization, pending, error, refresh } = await useAsyncData(
@@ -158,6 +199,12 @@ const { data: progress, refresh: refreshProgress } = await useAsyncData(
   { server: false, watch: [slug, canManage] },
 )
 
+const { data: overdue, error: overdueError, refresh: refreshOverdue } = await useAsyncData(
+  () => `organization-overdue-${slug.value}`,
+  () => canManage.value ? fetchOverdueTraining(slug.value) : Promise.resolve([]),
+  { server: false, watch: [slug, canManage] },
+)
+
 const memberOptions = computed(() => (organization.value?.members ?? []).map(member => ({ value: member.userId, label: member.name })))
 const roleOptions = computed(() => [
   { value: 'member', label: t('Member') },
@@ -166,6 +213,10 @@ const roleOptions = computed(() => [
 
 const busy = ref(false)
 const assignees = reactive<Record<string, string>>({})
+const dueDates = reactive<Record<string, string>>({})
+const todayInput = toDateInput(new Date().toISOString())
+const editing = ref<{ userId: string, name: string, courseSlug: string, courseTitle: string } | null>(null)
+const editingDate = ref('')
 const inviteEmail = ref('')
 const inviteRole = ref<OrganizationRole>('member')
 const lastInvite = ref<OrganizationInvite | null>(null)
@@ -176,12 +227,35 @@ async function assign(seat: OrganizationSeat) {
   if (!userId) return
   busy.value = true
   try {
-    await assignSeat(slug.value, seat.courseSlug, userId)
+    await assignSeat(slug.value, seat.courseSlug, userId, endOfDay(dueDates[seat.courseSlug] ?? ''))
     toast.success(t('Seat assigned'), seat.courseTitle)
     assignees[seat.courseSlug] = ''
+    dueDates[seat.courseSlug] = ''
     await Promise.all([refresh(), refreshProgress()])
   } catch (err) {
     toast.error(t('Seat not assigned'), getErrorMessage(err, t('Unable to assign the seat')))
+  } finally {
+    busy.value = false
+  }
+}
+
+function editDeadline(item: { userId: string, name: string, courseSlug: string, courseTitle: string, dueAt: string | null }) {
+  editing.value = { userId: item.userId, name: item.name, courseSlug: item.courseSlug, courseTitle: item.courseTitle }
+  // A date that has passed can't be saved again, so it starts empty
+  editingDate.value = item.dueAt && new Date(item.dueAt).getTime() > Date.now() ? toDateInput(item.dueAt) : ''
+}
+
+async function saveDeadline() {
+  const item = editing.value
+  if (!item) return
+  busy.value = true
+  try {
+    await setTrainingDeadline(slug.value, item.courseSlug, item.userId, endOfDay(editingDate.value) ?? null)
+    toast.success(editingDate.value ? t('Deadline saved') : t('Deadline removed'), `${item.name} · ${item.courseTitle}`)
+    editing.value = null
+    await Promise.all([refreshProgress(), refreshOverdue()])
+  } catch (err) {
+    toast.error(t('Deadline not saved'), getErrorMessage(err, t('Unable to save the deadline')))
   } finally {
     busy.value = false
   }
@@ -218,7 +292,7 @@ async function remove() {
     await removeMember(slug.value, member.userId)
     toast.info(t('Member removed'), member.name)
     removing.value = null
-    await Promise.all([refresh(), refreshProgress()])
+    await Promise.all([refresh(), refreshProgress(), refreshOverdue()])
   } catch (err) {
     toast.error(t('Member not removed'), getErrorMessage(err, t('Unable to remove the member')))
   } finally {
