@@ -10,6 +10,16 @@ export function fromLocalInput(value: string) {
   return value ? new Date(value).toISOString() : undefined
 }
 
+/** An ISO timestamp as a date input value, in the browser's time zone. */
+export function toDateInput(value?: string | null) {
+  return toLocalInput(value).slice(0, 10)
+}
+
+/** The last minute of a date input's day in the browser's time zone, as an ISO timestamp; undefined when empty. */
+export function endOfDay(value: string) {
+  return value ? new Date(`${value}T23:59:00`).toISOString() : undefined
+}
+
 export function formatDateTime(value?: string | null) {
   if (!value) return ''
   return new Date(value).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
