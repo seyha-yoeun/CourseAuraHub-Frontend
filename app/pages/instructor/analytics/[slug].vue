@@ -42,45 +42,57 @@
               </tr>
             </thead>
             <tbody>
-              <tr
-                v-for="lesson in data.lessons"
-                :key="lesson.lessonId"
-                class="border-b border-white/5 last:border-0 light:border-slate-100"
-                :class="lesson.lessonId === biggestDropId ? 'bg-rose-500/6 light:bg-rose-50/70' : ''"
-              >
-                <td class="py-2.5 pr-3 align-top">
-                  <p class="flex items-center gap-1.5 font-semibold text-slate-100 light:text-slate-900">
-                    <component :is="typeIcon(lesson.type)" :size="13" class="shrink-0 text-white/40 light:text-slate-400" />
-                    {{ lesson.title }}
-                  </p>
-                  <p class="mt-0.5 text-[11px] text-white/35 light:text-slate-400">{{ lesson.section }}</p>
-                </td>
-                <td class="py-2.5 pr-3 align-top">
-                  <ProgressBar :value="lesson.completionRate" />
-                  <p class="mt-1 text-[11px] text-white/40 light:text-slate-500">{{ t('{count} learners', { count: lesson.completedLearners }) }}</p>
-                </td>
-                <td class="py-2.5 pr-3 align-top">
-                  <span
-                    class="font-semibold"
-                    :class="lesson.lessonId === biggestDropId ? 'text-rose-300 light:text-rose-600' : 'text-white/60 light:text-slate-600'"
-                  >
-                    {{ lesson.dropOff > 0 ? `−${lesson.dropOff}%` : '—' }}
-                  </span>
-                  <p v-if="lesson.lessonId === biggestDropId" class="mt-0.5 text-[11px] text-rose-300/80 light:text-rose-600">{{ t('Biggest drop') }}</p>
-                </td>
-                <td class="py-2.5 align-top text-white/60 light:text-slate-600">
-                  <p v-if="lesson.video">
-                    {{ t('{count} watching', { count: lesson.video.learnersWatching }) }}<template v-if="lesson.video.averageWatchSeconds !== null"> · {{ t('avg. {time} in', { time: formatSeconds(lesson.video.averageWatchSeconds) }) }}</template>
-                  </p>
-                  <p v-if="lesson.quiz">
-                    <template v-if="lesson.quiz.attempts">
-                      {{ t('{rate}% pass · avg. score {score}% · {tries} tries each', { rate: lesson.quiz.passRate, score: lesson.quiz.averageScore ?? 0, tries: lesson.quiz.averageAttemptsPerLearner }) }}
-                    </template>
-                    <template v-else>{{ t('No quiz attempts yet') }}</template>
-                  </p>
-                  <span v-if="!lesson.video && !lesson.quiz">—</span>
-                </td>
-              </tr>
+              <template v-for="lesson in data.lessons" :key="lesson.lessonId">
+                <tr
+                  class="border-b border-white/5 last:border-0 light:border-slate-100"
+                  :class="lesson.lessonId === biggestDropId ? 'bg-rose-500/6 light:bg-rose-50/70' : ''"
+                >
+                  <td class="py-2.5 pr-3 align-top">
+                    <p class="flex items-center gap-1.5 font-semibold text-slate-100 light:text-slate-900">
+                      <component :is="typeIcon(lesson.type)" :size="13" class="shrink-0 text-white/40 light:text-slate-400" />
+                      {{ lesson.title }}
+                    </p>
+                    <p class="mt-0.5 text-[11px] text-white/35 light:text-slate-400">{{ lesson.section }}</p>
+                  </td>
+                  <td class="py-2.5 pr-3 align-top">
+                    <ProgressBar :value="lesson.completionRate" />
+                    <p class="mt-1 text-[11px] text-white/40 light:text-slate-500">{{ t('{count} learners', { count: lesson.completedLearners }) }}</p>
+                  </td>
+                  <td class="py-2.5 pr-3 align-top">
+                    <span
+                      class="font-semibold"
+                      :class="lesson.lessonId === biggestDropId ? 'text-rose-300 light:text-rose-600' : 'text-white/60 light:text-slate-600'"
+                    >
+                      {{ lesson.dropOff > 0 ? `−${lesson.dropOff}%` : '—' }}
+                    </span>
+                    <p v-if="lesson.lessonId === biggestDropId" class="mt-0.5 text-[11px] text-rose-300/80 light:text-rose-600">{{ t('Biggest drop') }}</p>
+                  </td>
+                  <td class="py-2.5 align-top text-white/60 light:text-slate-600">
+                    <p v-if="lesson.video">
+                      {{ t('{count} watching', { count: lesson.video.learnersWatching }) }}<template v-if="lesson.video.averageWatchSeconds !== null"> · {{ t('avg. {time} in', { time: formatSeconds(lesson.video.averageWatchSeconds) }) }}</template>
+                    </p>
+                    <button
+                      v-if="lesson.video"
+                      type="button"
+                      class="mt-1 cursor-pointer font-semibold text-brand-300 hover:underline light:text-brand-700"
+                      :aria-expanded="openVideoId === lesson.lessonId"
+                      @click="openVideoId = openVideoId === lesson.lessonId ? null : lesson.lessonId"
+                    >
+                      {{ openVideoId === lesson.lessonId ? t('Hide details') : t('Where learners stop') }}
+                    </button>
+                    <p v-if="lesson.quiz">
+                      <template v-if="lesson.quiz.attempts">
+                        {{ t('{rate}% pass · avg. score {score}% · {tries} tries each', { rate: lesson.quiz.passRate, score: lesson.quiz.averageScore ?? 0, tries: lesson.quiz.averageAttemptsPerLearner }) }}
+                      </template>
+                      <template v-else>{{ t('No quiz attempts yet') }}</template>
+                    </p>
+                    <span v-if="!lesson.video && !lesson.quiz">—</span>
+                  </td>
+                </tr>
+                <tr v-if="openVideoId === lesson.lessonId">
+                  <td colspan="4" class="py-3"><VideoDropOff :slug="slug" :lesson-id="lesson.lessonId" /></td>
+                </tr>
+              </template>
             </tbody>
           </table>
         </div>
@@ -118,6 +130,7 @@ import { ArrowLeft, ClipboardCheck, Code2, FileText, GraduationCap, HelpCircle, 
 import type { LessonFunnel } from '~/types/analytics'
 import StatCard from '~/components/shared/StatCard.vue'
 import SalesChart from '~/components/dashboard/SalesChart.vue'
+import VideoDropOff from '~/components/instructor/VideoDropOff.vue'
 import ProgressBar from '~/components/learning/ProgressBar.vue'
 import { useInstructor } from '~/composables/useInstructor'
 import { getErrorMessage } from '~/utils/apiError'
@@ -142,6 +155,9 @@ useHead({ title: computed(() => data.value ? `${data.value.title} · ${t('Analyt
 
 // Admins manage courses from the catalog page; instructors from their workspace
 const backLink = computed(() => auth.isAdmin ? `/courses/${slug.value}` : `/instructor/courses/${slug.value}`)
+
+// The video whose drop-off chart is open, one at a time
+const openVideoId = ref<number | null>(null)
 
 const biggestDropId = computed(() => {
   const lessons = data.value?.lessons ?? []

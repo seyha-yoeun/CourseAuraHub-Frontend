@@ -27,3 +27,23 @@ export interface LessonFunnel {
     averageAttemptsPerLearner: number
   } | null
 }
+
+/** Where learners stop watching one video. Aggregates only. */
+export interface VideoDropOff {
+  lessonId: number
+  title: string
+  lengthSeconds: number
+  // Someone away this many days counts as stopped; before that they are still watching
+  idleDays: number
+  finished: number
+  stopped: number
+  stillWatching: number
+  // Equal stretches of the video in order; empty when its length is unknown
+  segments: {
+    startSeconds: number
+    endSeconds: number
+    stopped: number
+    // Percentage of finished and stopped learners who got past this stretch
+    remainingRate: number
+  }[]
+}
