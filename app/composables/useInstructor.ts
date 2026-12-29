@@ -1,4 +1,4 @@
-import type { CourseAnalytics } from '~/types/analytics'
+import type { CourseAnalytics, VideoDropOff } from '~/types/analytics'
 import type { Category, Course, CourseFormData, InstructorCourse, InstructorStudent, InstructorSummary } from '~/types'
 
 /** The instructor workspace, the admin review that publishes its courses, and the category list. */
@@ -33,6 +33,10 @@ export function useInstructor() {
 
   async function fetchAnalytics(slug: string) {
     return await $fetch<CourseAnalytics>(`/api/instructor/courses/${slug}/analytics`)
+  }
+
+  async function fetchVideoDropOff(slug: string, lessonId: number) {
+    return await $fetch<VideoDropOff>(`/api/instructor/courses/${slug}/lessons/${lessonId}/drop-off`)
   }
 
   async function fetchStudents(slug: string) {
@@ -77,6 +81,7 @@ export function useInstructor() {
     submitForReview,
     fetchStudents,
     fetchAnalytics,
+    fetchVideoDropOff,
     fetchAwaitingReview,
     approveCourse,
     rejectCourse,
