@@ -78,6 +78,8 @@
         </ul>
       </section>
 
+      <OrganizationReport v-if="canManage" ref="report" :slug="slug" />
+
       <!-- Overdue -->
       <section v-if="canManage && (overdue?.length || overdueError)" :class="cardClass">
         <h2 :class="sectionTitle">{{ t('Overdue training') }}</h2>
@@ -165,6 +167,7 @@
 <script setup lang="ts">
 import type { OrganizationInvite, OrganizationMember, OrganizationRole, OrganizationSeat } from '~/types/organization'
 import ProgressBar from '~/components/learning/ProgressBar.vue'
+import OrganizationReport from '~/components/organization/OrganizationReport.vue'
 import AppDropdown from '~/components/shared/AppDropdown.vue'
 import ConfirmDeleteModal from '~/components/shared/ConfirmDeleteModal.vue'
 import PromptModal from '~/components/shared/PromptModal.vue'
@@ -211,6 +214,7 @@ const roleOptions = computed(() => [
   { value: 'manager', label: t('Manager') },
 ])
 
+const report = ref<InstanceType<typeof OrganizationReport> | null>(null)
 const busy = ref(false)
 const assignees = reactive<Record<string, string>>({})
 const dueDates = reactive<Record<string, string>>({})
@@ -231,7 +235,7 @@ async function assign(seat: OrganizationSeat) {
     toast.success(t('Seat assigned'), seat.courseTitle)
     assignees[seat.courseSlug] = ''
     dueDates[seat.courseSlug] = ''
-    await Promise.all([refresh(), refreshProgress()])
+    await Promise.all([refresh(), refreshProgress(), report.value?.refresh()])
   } catch (err) {
     toast.error(t('Seat not assigned'), getErrorMessage(err, t('Unable to assign the seat')))
   } finally {
@@ -253,7 +257,7 @@ async function saveDeadline() {
     await setTrainingDeadline(slug.value, item.courseSlug, item.userId, endOfDay(editingDate.value) ?? null)
     toast.success(editingDate.value ? t('Deadline saved') : t('Deadline removed'), `${item.name} · ${item.courseTitle}`)
     editing.value = null
-    await Promise.all([refreshProgress(), refreshOverdue()])
+    await Promise.all([refreshProgress(), refreshOverdue(), report.value?.refresh()])
   } catch (err) {
     toast.error(t('Deadline not saved'), getErrorMessage(err, t('Unable to save the deadline')))
   } finally {
@@ -292,7 +296,7 @@ async function remove() {
     await removeMember(slug.value, member.userId)
     toast.info(t('Member removed'), member.name)
     removing.value = null
-    await Promise.all([refresh(), refreshProgress(), refreshOverdue()])
+    await Promise.all([refresh(), refreshProgress(), refreshOverdue(), report.value?.refresh()])
   } catch (err) {
     toast.error(t('Member not removed'), getErrorMessage(err, t('Unable to remove the member')))
   } finally {
