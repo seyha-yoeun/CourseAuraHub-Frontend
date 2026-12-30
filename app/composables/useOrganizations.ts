@@ -1,5 +1,6 @@
 import type {
   MyTraining,
+  OrganizationAnalytics,
   OrganizationDetail,
   OrganizationInvite,
   OrganizationMemberProgress,
@@ -8,6 +9,7 @@ import type {
   OrganizationSummary,
   OverdueTraining,
 } from '~/types/organization'
+import { downloadFile, today } from '~/utils/download'
 
 /** Team accounts: the admin creates them and sells seats, owners and managers run them. */
 export function useOrganizations() {
@@ -50,6 +52,15 @@ export function useOrganizations() {
     return await $fetch<OverdueTraining[]>(`/api/me/organizations/${encodeURIComponent(slug)}/overdue`)
   }
 
+  async function fetchOrganizationAnalytics(slug: string) {
+    return await $fetch<OrganizationAnalytics>(`/api/me/organizations/${encodeURIComponent(slug)}/analytics`)
+  }
+
+  /** CSV with one row per member and assigned course. */
+  async function downloadTrainingReport(slug: string) {
+    await downloadFile(`/api/me/organizations/${encodeURIComponent(slug)}/exports/training`, `${slug}-training-${today()}.csv`)
+  }
+
   async function fetchMyTraining() {
     return await $fetch<MyTraining[]>('/api/me/training')
   }
@@ -85,6 +96,8 @@ export function useOrganizations() {
     assignSeat,
     setTrainingDeadline,
     fetchOverdueTraining,
+    fetchOrganizationAnalytics,
+    downloadTrainingReport,
     fetchMyTraining,
     removeMember,
     fetchMemberProgress,

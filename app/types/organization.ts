@@ -82,3 +82,30 @@ export interface OrganizationMemberProgress {
   role: OrganizationRole
   courses: OrganizationCourseProgress[]
 }
+
+/** Totals on assigned training for managers; member rows are only in the CSV report. */
+export interface OrganizationAnalytics {
+  members: number
+  // Members with at least one assigned course
+  learners: number
+  // Of those, who completed a lesson in the last 30 days
+  activeLearners: number
+  assignments: number
+  completed: number
+  completionRate: number
+  overdue: number
+  // Length of the completed lessons, an estimate
+  minutesLearned: number
+  courses: {
+    courseSlug: string
+    courseTitle: string
+    seatsTotal: number
+    seatsUsed: number
+    assigned: number
+    started: number
+    completed: number
+    averageProgress: number
+    overdue: number
+    minutesLearned: number
+  }[]
+}
