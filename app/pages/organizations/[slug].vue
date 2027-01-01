@@ -26,7 +26,7 @@
             </div>
             <form v-if="canManage && seat.used < seat.total" class="flex flex-wrap items-center gap-2" @submit.prevent="assign(seat)">
               <div class="w-52">
-                <AppDropdown :model-value="assignees[seat.courseSlug] ?? ''" :options="memberOptions" :placeholder="t('Choose a member')" size="sm" :aria-label="t('Member to assign')" @update:model-value="value => assignees[seat.courseSlug] = String(value)" />
+                <AppDropdown :model-value="assignees[seat.courseSlug] ?? ''" :options="assigneeOptions" :placeholder="t('Choose a member or team')" size="sm" :aria-label="t('Member or team to assign')" @update:model-value="value => assignees[seat.courseSlug] = String(value)" />
               </div>
               <input v-model="dueDates[seat.courseSlug]" type="date" :min="todayInput" :class="inputClass" class="w-38!" :aria-label="t('Finish by (optional)')" :title="t('Finish by (optional)')">
               <button type="submit" :class="primaryAction" :disabled="!assignees[seat.courseSlug] || busy">{{ t('Assign') }}</button>
@@ -78,7 +78,9 @@
         </ul>
       </section>
 
-      <OrganizationReport v-if="canManage" ref="report" :slug="slug" />
+      <OrganizationTeams v-if="canManage" :slug="slug" :teams="teams ?? []" :members="organization.members" @changed="teamsChanged" />
+
+      <OrganizationReport v-if="canManage" ref="report" :slug="slug" :teams="teams ?? []" />
 
       <!-- Overdue -->
       <section v-if="canManage && (overdue?.length || overdueError)" :class="cardClass">
@@ -168,6 +170,7 @@
 import type { OrganizationInvite, OrganizationMember, OrganizationRole, OrganizationSeat } from '~/types/organization'
 import ProgressBar from '~/components/learning/ProgressBar.vue'
 import OrganizationReport from '~/components/organization/OrganizationReport.vue'
+import OrganizationTeams from '~/components/organization/OrganizationTeams.vue'
 import AppDropdown from '~/components/shared/AppDropdown.vue'
 import ConfirmDeleteModal from '~/components/shared/ConfirmDeleteModal.vue'
 import PromptModal from '~/components/shared/PromptModal.vue'
@@ -184,7 +187,7 @@ const { t } = useT()
 const route = useRoute()
 const auth = useAuth()
 const toast = useAppToast()
-const { fetchOrganization, inviteMember, assignSeat, setTrainingDeadline, fetchOverdueTraining, removeMember, fetchMemberProgress } = useOrganizations()
+const { fetchOrganization, fetchTeams, inviteMember, assignSeat, assignTeam, setTrainingDeadline, fetchOverdueTraining, removeMember, fetchMemberProgress } = useOrganizations()
 const slug = computed(() => String(route.params.slug))
 
 const { data: organization, pending, error, refresh } = await useAsyncData(
@@ -208,7 +211,18 @@ const { data: overdue, error: overdueError, refresh: refreshOverdue } = await us
   { server: false, watch: [slug, canManage] },
 )
 
-const memberOptions = computed(() => (organization.value?.members ?? []).map(member => ({ value: member.userId, label: member.name })))
+// A failure only hides the teams; everything else on the page works without them
+const { data: teams, refresh: refreshTeams } = await useAsyncData(
+  () => `organization-teams-${slug.value}`,
+  () => canManage.value ? fetchTeams(slug.value).catch(() => []) : Promise.resolve([]),
+  { server: false, watch: [slug, canManage] },
+)
+
+const TEAM_PREFIX = 'team:'
+const assigneeOptions = computed(() => [
+  ...(teams.value ?? []).filter(team => team.memberIds.length).map(team => ({ value: `${TEAM_PREFIX}${team.id}`, label: t('Team: {name}', { name: team.name }) })),
+  ...(organization.value?.members ?? []).map(member => ({ value: member.userId, label: member.name })),
+])
 const roleOptions = computed(() => [
   { value: 'member', label: t('Member') },
   { value: 'manager', label: t('Manager') },
@@ -227,12 +241,20 @@ const lastInvite = ref<OrganizationInvite | null>(null)
 const removing = ref<OrganizationMember | null>(null)
 
 async function assign(seat: OrganizationSeat) {
-  const userId = assignees[seat.courseSlug]
-  if (!userId) return
+  const assignee = assignees[seat.courseSlug]
+  if (!assignee) return
+  const dueAt = endOfDay(dueDates[seat.courseSlug] ?? '')
   busy.value = true
   try {
-    await assignSeat(slug.value, seat.courseSlug, userId, endOfDay(dueDates[seat.courseSlug] ?? ''))
-    toast.success(t('Seat assigned'), seat.courseTitle)
+    if (assignee.startsWith(TEAM_PREFIX)) {
+      const result = await assignTeam(slug.value, seat.courseSlug, Number(assignee.slice(TEAM_PREFIX.length)), dueAt)
+      toast.success(t('{count} seats assigned', { count: result.assigned }), result.alreadyEnrolled
+        ? t('{count} already had the course; nothing changed for them.', { count: result.alreadyEnrolled })
+        : seat.courseTitle)
+    } else {
+      await assignSeat(slug.value, seat.courseSlug, assignee, dueAt)
+      toast.success(t('Seat assigned'), seat.courseTitle)
+    }
     assignees[seat.courseSlug] = ''
     dueDates[seat.courseSlug] = ''
     await Promise.all([refresh(), refreshProgress(), report.value?.refresh()])
@@ -241,6 +263,10 @@ async function assign(seat: OrganizationSeat) {
   } finally {
     busy.value = false
   }
+}
+
+async function teamsChanged() {
+  await Promise.all([refreshTeams(), report.value?.refresh()])
 }
 
 function editDeadline(item: { userId: string, name: string, courseSlug: string, courseTitle: string, dueAt: string | null }) {
@@ -296,7 +322,7 @@ async function remove() {
     await removeMember(slug.value, member.userId)
     toast.info(t('Member removed'), member.name)
     removing.value = null
-    await Promise.all([refresh(), refreshProgress(), refreshOverdue(), report.value?.refresh()])
+    await Promise.all([refresh(), refreshProgress(), refreshOverdue(), teamsChanged()])
   } catch (err) {
     toast.error(t('Member not removed'), getErrorMessage(err, t('Unable to remove the member')))
   } finally {
