@@ -403,6 +403,11 @@ export const km: Record<string, string> = {
 
   // Video streaming
   'Transcript': 'ប្រតិចារិក',
+  'Search what is said in the videos': 'ស្វែងរកអ្វីដែលបាននិយាយក្នុងវីដេអូ',
+  'Nothing found in the videos you can watch. Try fewer words.': 'រកមិនឃើញក្នុងវីដេអូដែលអ្នកអាចមើលបានទេ។ សាកល្បងប្រើពាក្យតិចជាងនេះ។',
+  'The videos you can watch have no searchable transcript yet.': 'វីដេអូដែលអ្នកអាចមើលបាន មិនទាន់មានប្រតិចារិកសម្រាប់ស្វែងរកទេ។',
+  'Showing the first {count} matches. Add a word to narrow it down.': 'បង្ហាញលទ្ធផល {count} ដំបូង។ បន្ថែមពាក្យដើម្បីបង្រួមលទ្ធផល។',
+  'Unable to search the videos': 'មិនអាចស្វែងរកក្នុងវីដេអូបានទេ',
   'Transcript language': 'ភាសាប្រតិចារិក',
   'Unable to load the transcript': 'មិនអាចផ្ទុកប្រតិចារិកបានទេ',
 
