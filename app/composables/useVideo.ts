@@ -1,4 +1,4 @@
-import type { LessonCaption, LessonMedia, LessonTranscript } from '~/types/video'
+import type { LessonCaption, LessonMedia, LessonTranscript, TranscriptSearchResult } from '~/types/video'
 
 /** HLS streams, captions and transcripts for video lessons. */
 export function useVideo() {
@@ -8,6 +8,11 @@ export function useVideo() {
 
   async function fetchTranscript(lessonId: number, lang = 'en') {
     return await $fetch<LessonTranscript>(`/api/me/lessons/${lessonId}/transcript`, { query: { lang } })
+  }
+
+  /** Where something is said in a course's videos, in the lessons the viewer can watch. */
+  async function searchTranscripts(slug: string, q: string) {
+    return await $fetch<TranscriptSearchResult>(`/api/me/courses/${encodeURIComponent(slug)}/transcript-search`, { query: { q } })
   }
 
   /** Captions are uploaded as a WebVTT file first; fileRef is its storage reference. */
@@ -31,5 +36,5 @@ export function useVideo() {
     return `/api/me/lessons/${lessonId}/captions/${encodeURIComponent(lang)}`
   }
 
-  return { fetchMedia, fetchTranscript, saveCaption, deleteCaption, playlistPath, captionPath }
+  return { fetchMedia, fetchTranscript, searchTranscripts, saveCaption, deleteCaption, playlistPath, captionPath }
 }

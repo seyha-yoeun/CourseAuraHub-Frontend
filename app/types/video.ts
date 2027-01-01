@@ -23,3 +23,20 @@ export interface LessonTranscript {
   language: string
   text: string
 }
+
+export interface TranscriptMatch {
+  lessonId: number
+  lessonTitle: string
+  sectionTitle: string
+  language: string
+  // Where in the video the text starts
+  startSeconds: number
+  text: string
+}
+
+export interface TranscriptSearchResult {
+  // Lessons the viewer can watch that have a searchable transcript
+  lessonsSearched: number
+  hasMore: boolean
+  matches: TranscriptMatch[]
+}
