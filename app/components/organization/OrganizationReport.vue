@@ -5,9 +5,14 @@
         <h2 :class="sectionTitle">{{ t('Training report') }}</h2>
         <p class="mt-0.5 text-xs text-white/45 light:text-slate-500">{{ t('Current members and the courses assigned to them.') }}</p>
       </div>
-      <button type="button" :class="neutralAction" :disabled="downloading || !data?.assignments" :title="t('One row per member and course')" @click="download">
-        {{ downloading ? t('Preparing...') : t('Download CSV') }}
-      </button>
+      <div class="flex flex-wrap items-center gap-2">
+        <div v-if="teams.length" class="w-44">
+          <AppDropdown v-model="team" :options="teamOptions" size="sm" :aria-label="t('Team to report on')" />
+        </div>
+        <button type="button" :class="neutralAction" :disabled="downloading || !data?.assignments" :title="t('One row per member and course')" @click="download">
+          {{ downloading ? t('Preparing...') : t('Download CSV') }}
+        </button>
+      </div>
     </div>
 
     <div v-if="pending && !data" class="mt-4 h-32 animate-pulse rounded-xl bg-white/5 light:bg-slate-100" />
@@ -53,25 +58,35 @@
 </template>
 
 <script setup lang="ts">
+import type { OrganizationTeam } from '~/types/organization'
 import ProgressBar from '~/components/learning/ProgressBar.vue'
+import AppDropdown from '~/components/shared/AppDropdown.vue'
 import { useAppToast } from '~/composables/useAppToast'
 import { useOrganizations } from '~/composables/useOrganizations'
 import { getErrorMessage } from '~/utils/apiError'
 import { cardClass, headRow, neutralAction, sectionTitle } from '~/utils/ui'
 
 /** Totals on an organization's assigned training, for its managers. */
-const props = defineProps<{ slug: string }>()
+const props = defineProps<{ slug: string, teams: OrganizationTeam[] }>()
 
 const { t } = useT()
 const toast = useAppToast()
 const { fetchOrganizationAnalytics, downloadTrainingReport } = useOrganizations()
 
+const team = ref<string | number>('all')
+const teamId = computed(() => team.value === 'all' ? undefined : Number(team.value))
+const teamOptions = computed(() => [{ value: 'all', label: t('Everyone') }, ...props.teams.map(item => ({ value: item.id, label: item.name }))])
+// The chosen team was deleted
+watch(() => props.teams, (teams) => {
+  if (teamId.value && !teams.some(item => item.id === teamId.value)) team.value = 'all'
+})
+
 const { data, pending, error, refresh } = useAsyncData(
-  () => `organization-analytics-${props.slug}`,
-  () => fetchOrganizationAnalytics(props.slug),
+  () => `organization-analytics-${props.slug}-${team.value}`,
+  () => fetchOrganizationAnalytics(props.slug, teamId.value),
   { server: false },
 )
-// The page calls this after assigning a course, moving a deadline or removing someone
+// The page calls this after assigning a course, moving a deadline, removing someone or changing a team
 defineExpose({ refresh })
 
 const figures = computed(() => {
@@ -96,7 +111,7 @@ const downloading = ref(false)
 async function download() {
   downloading.value = true
   try {
-    await downloadTrainingReport(props.slug)
+    await downloadTrainingReport(props.slug, teamId.value)
   } catch (err) {
     toast.error(t('Download failed'), getErrorMessage(err, t('Unable to download the report')))
   } finally {

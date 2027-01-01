@@ -7,6 +7,8 @@ import type {
   OrganizationRole,
   OrganizationSeat,
   OrganizationSummary,
+  OrganizationTeam,
+  OrganizationTeamAssigned,
   OverdueTraining,
 } from '~/types/organization'
 import { downloadFile, today } from '~/utils/download'
@@ -52,13 +54,38 @@ export function useOrganizations() {
     return await $fetch<OverdueTraining[]>(`/api/me/organizations/${encodeURIComponent(slug)}/overdue`)
   }
 
-  async function fetchOrganizationAnalytics(slug: string) {
-    return await $fetch<OrganizationAnalytics>(`/api/me/organizations/${encodeURIComponent(slug)}/analytics`)
+  async function fetchTeams(slug: string) {
+    return await $fetch<OrganizationTeam[]>(`/api/me/organizations/${encodeURIComponent(slug)}/teams`)
+  }
+
+  /** @param teamId null creates a team; otherwise renames it and replaces its members */
+  async function saveTeam(slug: string, teamId: number | null, name: string, memberIds: string[]) {
+    const teams = `/api/me/organizations/${encodeURIComponent(slug)}/teams`
+    return teamId === null
+      ? await $fetch<OrganizationTeam>(teams, { method: 'POST', body: { name, memberIds } })
+      : await $fetch<OrganizationTeam>(`${teams}/${teamId}`, { method: 'PUT', body: { name, memberIds } })
+  }
+
+  async function deleteTeam(slug: string, teamId: number) {
+    return await $fetch(`/api/me/organizations/${encodeURIComponent(slug)}/teams/${teamId}`, { method: 'DELETE' })
+  }
+
+  /** Gives a seat to everyone in the team without the course, or to nobody when there aren't enough. */
+  async function assignTeam(slug: string, courseSlug: string, teamId: number, dueAt?: string) {
+    return await $fetch<OrganizationTeamAssigned>(
+      `/api/me/organizations/${encodeURIComponent(slug)}/teams/${teamId}/courses/${encodeURIComponent(courseSlug)}`,
+      { method: 'POST', body: { dueAt } },
+    )
+  }
+
+  /** @param teamId limits the report to one team */
+  async function fetchOrganizationAnalytics(slug: string, teamId?: number) {
+    return await $fetch<OrganizationAnalytics>(`/api/me/organizations/${encodeURIComponent(slug)}/analytics`, { query: { teamId } })
   }
 
   /** CSV with one row per member and assigned course. */
-  async function downloadTrainingReport(slug: string) {
-    await downloadFile(`/api/me/organizations/${encodeURIComponent(slug)}/exports/training`, `${slug}-training-${today()}.csv`)
+  async function downloadTrainingReport(slug: string, teamId?: number) {
+    await downloadFile(`/api/me/organizations/${encodeURIComponent(slug)}/exports/training`, `${slug}-training-${today()}.csv`, { teamId })
   }
 
   async function fetchMyTraining() {
@@ -96,6 +123,10 @@ export function useOrganizations() {
     assignSeat,
     setTrainingDeadline,
     fetchOverdueTraining,
+    fetchTeams,
+    saveTeam,
+    deleteTeam,
+    assignTeam,
     fetchOrganizationAnalytics,
     downloadTrainingReport,
     fetchMyTraining,

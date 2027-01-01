@@ -109,3 +109,17 @@ export interface OrganizationAnalytics {
     minutesLearned: number
   }[]
 }
+
+/** A group of members for assigning courses and reporting; managers only. */
+export interface OrganizationTeam {
+  id: number
+  name: string
+  memberIds: string[]
+}
+
+export interface OrganizationTeamAssigned {
+  assigned: number
+  // Had the course before, so they got no seat and no new deadline
+  alreadyEnrolled: number
+  seat: OrganizationSeat
+}
